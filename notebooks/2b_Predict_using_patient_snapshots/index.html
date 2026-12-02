@@ -1837,7 +1837,7 @@ Split sizes: [3179, 1025, 2157]
 <li><code>calibration_method</code>: options are sigmoid or isotonic; I have found that sigmoid (the default) works better.</li>
 <li><code>evaluate_on_test</code>: by default, this is set to False so the function will not return performance metrics for the test set; it is good practice to evaluate on the test set only when happy with validation set performance</li>
 </ul>
-<p>By default, the function will use an XGBoost classifier, initialised with the hyperparameter grid provided, with log loss as the evaluation metric. Chronological cross-validation is used, with the best hyperparameters selected based on minimising log loss in the validation set. We chose XGBoost because it is quick to train, generally performs well, and handles missing values.</p>
+<p>By default, the function will use an XGBoost classifier, initialised with the hyperparameter grid provided, with log loss as the evaluation metric. Stratified k-fold cross-validation is used, with the best hyperparameters selected based on minimising log loss in the validation set. The best pipeline is then refitted on the full training set before calibration. We chose XGBoost because it is quick to train, generally performs well, and handles missing values.</p>
 <p>If you wish to use a different classifier, you can use another argument:</p>
 <ul>
 <li><code>model_class</code> (not shown here): You can pass your own model in an optional model_class argument, which expects classifier class (like XGBClassifier or other scikit-learn compatible classifiers) that can be instantiated and initialised by providing further parameters.</li>

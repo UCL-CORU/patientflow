@@ -5058,17 +5058,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#patientflow.train.classifiers.chronological_cross_validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        chronological_cross_validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#patientflow.train.classifiers.create_balance_info" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5084,6 +5073,17 @@
     <span class="md-ellipsis">
       
         create_column_transformer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patientflow.train.classifiers.cross_validate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cross_validate
       
     </span>
   </a>
@@ -11770,17 +11770,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#patientflow.train.classifiers.chronological_cross_validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        chronological_cross_validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#patientflow.train.classifiers.create_balance_info" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -11796,6 +11785,17 @@
     <span class="md-ellipsis">
       
         create_column_transformer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#patientflow.train.classifiers.cross_validate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cross_validate
       
     </span>
   </a>
@@ -78893,28 +78893,7 @@ interface:</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1261</span>
-<span class="normal">1262</span>
-<span class="normal">1263</span>
-<span class="normal">1264</span>
-<span class="normal">1265</span>
-<span class="normal">1266</span>
-<span class="normal">1267</span>
-<span class="normal">1268</span>
-<span class="normal">1269</span>
-<span class="normal">1270</span>
-<span class="normal">1271</span>
-<span class="normal">1272</span>
-<span class="normal">1273</span>
-<span class="normal">1274</span>
-<span class="normal">1275</span>
-<span class="normal">1276</span>
-<span class="normal">1277</span>
-<span class="normal">1278</span>
-<span class="normal">1279</span>
-<span class="normal">1280</span>
-<span class="normal">1281</span>
-<span class="normal">1282</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1282</span>
 <span class="normal">1283</span>
 <span class="normal">1284</span>
 <span class="normal">1285</span>
@@ -79052,7 +79031,28 @@ interface:</p>
 <span class="normal">1417</span>
 <span class="normal">1418</span>
 <span class="normal">1419</span>
-<span class="normal">1420</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">DirectAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
+<span class="normal">1420</span>
+<span class="normal">1421</span>
+<span class="normal">1422</span>
+<span class="normal">1423</span>
+<span class="normal">1424</span>
+<span class="normal">1425</span>
+<span class="normal">1426</span>
+<span class="normal">1427</span>
+<span class="normal">1428</span>
+<span class="normal">1429</span>
+<span class="normal">1430</span>
+<span class="normal">1431</span>
+<span class="normal">1432</span>
+<span class="normal">1433</span>
+<span class="normal">1434</span>
+<span class="normal">1435</span>
+<span class="normal">1436</span>
+<span class="normal">1437</span>
+<span class="normal">1438</span>
+<span class="normal">1439</span>
+<span class="normal">1440</span>
+<span class="normal">1441</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">DirectAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A predictor that assumes every arrival is admitted immediately.</span>
 
 <span class="sd">    This predictor uses only the arrival rates calculated from historical data</span>
@@ -79440,28 +79440,7 @@ indexed by outcome count (<code>sum</code>) with column <code>agg_proba</code> (
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1294</span>
-<span class="normal">1295</span>
-<span class="normal">1296</span>
-<span class="normal">1297</span>
-<span class="normal">1298</span>
-<span class="normal">1299</span>
-<span class="normal">1300</span>
-<span class="normal">1301</span>
-<span class="normal">1302</span>
-<span class="normal">1303</span>
-<span class="normal">1304</span>
-<span class="normal">1305</span>
-<span class="normal">1306</span>
-<span class="normal">1307</span>
-<span class="normal">1308</span>
-<span class="normal">1309</span>
-<span class="normal">1310</span>
-<span class="normal">1311</span>
-<span class="normal">1312</span>
-<span class="normal">1313</span>
-<span class="normal">1314</span>
-<span class="normal">1315</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1315</span>
 <span class="normal">1316</span>
 <span class="normal">1317</span>
 <span class="normal">1318</span>
@@ -79540,7 +79519,28 @@ indexed by outcome count (<code>sum</code>) with column <code>agg_proba</code> (
 <span class="normal">1391</span>
 <span class="normal">1392</span>
 <span class="normal">1393</span>
-<span class="normal">1394</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
+<span class="normal">1394</span>
+<span class="normal">1395</span>
+<span class="normal">1396</span>
+<span class="normal">1397</span>
+<span class="normal">1398</span>
+<span class="normal">1399</span>
+<span class="normal">1400</span>
+<span class="normal">1401</span>
+<span class="normal">1402</span>
+<span class="normal">1403</span>
+<span class="normal">1404</span>
+<span class="normal">1405</span>
+<span class="normal">1406</span>
+<span class="normal">1407</span>
+<span class="normal">1408</span>
+<span class="normal">1409</span>
+<span class="normal">1410</span>
+<span class="normal">1411</span>
+<span class="normal">1412</span>
+<span class="normal">1413</span>
+<span class="normal">1414</span>
+<span class="normal">1415</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="o">*</span><span class="n">args</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -79761,28 +79761,7 @@ information for empirical probability calculations.</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1631</span>
-<span class="normal">1632</span>
-<span class="normal">1633</span>
-<span class="normal">1634</span>
-<span class="normal">1635</span>
-<span class="normal">1636</span>
-<span class="normal">1637</span>
-<span class="normal">1638</span>
-<span class="normal">1639</span>
-<span class="normal">1640</span>
-<span class="normal">1641</span>
-<span class="normal">1642</span>
-<span class="normal">1643</span>
-<span class="normal">1644</span>
-<span class="normal">1645</span>
-<span class="normal">1646</span>
-<span class="normal">1647</span>
-<span class="normal">1648</span>
-<span class="normal">1649</span>
-<span class="normal">1650</span>
-<span class="normal">1651</span>
-<span class="normal">1652</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1652</span>
 <span class="normal">1653</span>
 <span class="normal">1654</span>
 <span class="normal">1655</span>
@@ -80115,7 +80094,28 @@ information for empirical probability calculations.</p>
 <span class="normal">1982</span>
 <span class="normal">1983</span>
 <span class="normal">1984</span>
-<span class="normal">1985</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">EmpiricalIncomingAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
+<span class="normal">1985</span>
+<span class="normal">1986</span>
+<span class="normal">1987</span>
+<span class="normal">1988</span>
+<span class="normal">1989</span>
+<span class="normal">1990</span>
+<span class="normal">1991</span>
+<span class="normal">1992</span>
+<span class="normal">1993</span>
+<span class="normal">1994</span>
+<span class="normal">1995</span>
+<span class="normal">1996</span>
+<span class="normal">1997</span>
+<span class="normal">1998</span>
+<span class="normal">1999</span>
+<span class="normal">2000</span>
+<span class="normal">2001</span>
+<span class="normal">2002</span>
+<span class="normal">2003</span>
+<span class="normal">2004</span>
+<span class="normal">2005</span>
+<span class="normal">2006</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">EmpiricalIncomingAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A predictor that uses empirical survival curves instead of parameterised curves.</span>
 
 <span class="sd">    This predictor inherits all the arrival rate calculation and filtering logic from</span>
@@ -80712,28 +80712,7 @@ Expected to be the DataFrame index, but can also be a regular column.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1659</span>
-<span class="normal">1660</span>
-<span class="normal">1661</span>
-<span class="normal">1662</span>
-<span class="normal">1663</span>
-<span class="normal">1664</span>
-<span class="normal">1665</span>
-<span class="normal">1666</span>
-<span class="normal">1667</span>
-<span class="normal">1668</span>
-<span class="normal">1669</span>
-<span class="normal">1670</span>
-<span class="normal">1671</span>
-<span class="normal">1672</span>
-<span class="normal">1673</span>
-<span class="normal">1674</span>
-<span class="normal">1675</span>
-<span class="normal">1676</span>
-<span class="normal">1677</span>
-<span class="normal">1678</span>
-<span class="normal">1679</span>
-<span class="normal">1680</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1680</span>
 <span class="normal">1681</span>
 <span class="normal">1682</span>
 <span class="normal">1683</span>
@@ -80805,7 +80784,28 @@ Expected to be the DataFrame index, but can also be a regular column.</p>
 <span class="normal">1749</span>
 <span class="normal">1750</span>
 <span class="normal">1751</span>
-<span class="normal">1752</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+<span class="normal">1752</span>
+<span class="normal">1753</span>
+<span class="normal">1754</span>
+<span class="normal">1755</span>
+<span class="normal">1756</span>
+<span class="normal">1757</span>
+<span class="normal">1758</span>
+<span class="normal">1759</span>
+<span class="normal">1760</span>
+<span class="normal">1761</span>
+<span class="normal">1762</span>
+<span class="normal">1763</span>
+<span class="normal">1764</span>
+<span class="normal">1765</span>
+<span class="normal">1766</span>
+<span class="normal">1767</span>
+<span class="normal">1768</span>
+<span class="normal">1769</span>
+<span class="normal">1770</span>
+<span class="normal">1771</span>
+<span class="normal">1772</span>
+<span class="normal">1773</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">train_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">prediction_window</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">timedelta</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -80970,25 +80970,25 @@ Expected to be the DataFrame index, but can also be a regular column.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1754</span>
-<span class="normal">1755</span>
-<span class="normal">1756</span>
-<span class="normal">1757</span>
-<span class="normal">1758</span>
-<span class="normal">1759</span>
-<span class="normal">1760</span>
-<span class="normal">1761</span>
-<span class="normal">1762</span>
-<span class="normal">1763</span>
-<span class="normal">1764</span>
-<span class="normal">1765</span>
-<span class="normal">1766</span>
-<span class="normal">1767</span>
-<span class="normal">1768</span>
-<span class="normal">1769</span>
-<span class="normal">1770</span>
-<span class="normal">1771</span>
-<span class="normal">1772</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_survival_curve</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1775</span>
+<span class="normal">1776</span>
+<span class="normal">1777</span>
+<span class="normal">1778</span>
+<span class="normal">1779</span>
+<span class="normal">1780</span>
+<span class="normal">1781</span>
+<span class="normal">1782</span>
+<span class="normal">1783</span>
+<span class="normal">1784</span>
+<span class="normal">1785</span>
+<span class="normal">1786</span>
+<span class="normal">1787</span>
+<span class="normal">1788</span>
+<span class="normal">1789</span>
+<span class="normal">1790</span>
+<span class="normal">1791</span>
+<span class="normal">1792</span>
+<span class="normal">1793</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_survival_curve</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Get the survival curve calculated during fitting.</span>
 
 <span class="sd">    Returns</span>
@@ -81219,28 +81219,7 @@ would occur — independent of fit-time opt-in.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1854</span>
-<span class="normal">1855</span>
-<span class="normal">1856</span>
-<span class="normal">1857</span>
-<span class="normal">1858</span>
-<span class="normal">1859</span>
-<span class="normal">1860</span>
-<span class="normal">1861</span>
-<span class="normal">1862</span>
-<span class="normal">1863</span>
-<span class="normal">1864</span>
-<span class="normal">1865</span>
-<span class="normal">1866</span>
-<span class="normal">1867</span>
-<span class="normal">1868</span>
-<span class="normal">1869</span>
-<span class="normal">1870</span>
-<span class="normal">1871</span>
-<span class="normal">1872</span>
-<span class="normal">1873</span>
-<span class="normal">1874</span>
-<span class="normal">1875</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1875</span>
 <span class="normal">1876</span>
 <span class="normal">1877</span>
 <span class="normal">1878</span>
@@ -81310,7 +81289,28 @@ would occur — independent of fit-time opt-in.</p>
 <span class="normal">1942</span>
 <span class="normal">1943</span>
 <span class="normal">1944</span>
-<span class="normal">1945</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
+<span class="normal">1945</span>
+<span class="normal">1946</span>
+<span class="normal">1947</span>
+<span class="normal">1948</span>
+<span class="normal">1949</span>
+<span class="normal">1950</span>
+<span class="normal">1951</span>
+<span class="normal">1952</span>
+<span class="normal">1953</span>
+<span class="normal">1954</span>
+<span class="normal">1955</span>
+<span class="normal">1956</span>
+<span class="normal">1957</span>
+<span class="normal">1958</span>
+<span class="normal">1959</span>
+<span class="normal">1960</span>
+<span class="normal">1961</span>
+<span class="normal">1962</span>
+<span class="normal">1963</span>
+<span class="normal">1964</span>
+<span class="normal">1965</span>
+<span class="normal">1966</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="o">*</span><span class="n">args</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -82569,7 +82569,28 @@ module docstring section <em>Prediction API</em>.</p>
 <span class="normal">1255</span>
 <span class="normal">1256</span>
 <span class="normal">1257</span>
-<span class="normal">1258</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">IncomingAdmissionPredictor</span><span class="p">(</span><span class="n">BaseEstimator</span><span class="p">,</span> <span class="n">TransformerMixin</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
+<span class="normal">1258</span>
+<span class="normal">1259</span>
+<span class="normal">1260</span>
+<span class="normal">1261</span>
+<span class="normal">1262</span>
+<span class="normal">1263</span>
+<span class="normal">1264</span>
+<span class="normal">1265</span>
+<span class="normal">1266</span>
+<span class="normal">1267</span>
+<span class="normal">1268</span>
+<span class="normal">1269</span>
+<span class="normal">1270</span>
+<span class="normal">1271</span>
+<span class="normal">1272</span>
+<span class="normal">1273</span>
+<span class="normal">1274</span>
+<span class="normal">1275</span>
+<span class="normal">1276</span>
+<span class="normal">1277</span>
+<span class="normal">1278</span>
+<span class="normal">1279</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">IncomingAdmissionPredictor</span><span class="p">(</span><span class="n">BaseEstimator</span><span class="p">,</span> <span class="n">TransformerMixin</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Base class for admission predictors that handles filtering and arrival rate calculation.</span>
 
 <span class="sd">    This abstract base class provides the common functionality for predicting hospital</span>
@@ -83186,6 +83207,7 @@ module docstring section <em>Prediction API</em>.</p>
         <span class="n">yta_time_interval</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">,</span>
         <span class="n">num_days</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
         <span class="n">stratify_by_weekday</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">date_span</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">date</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">zero_rates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_empty_arrival_rates_dict</span><span class="p">(</span><span class="n">yta_time_interval</span><span class="p">)</span>
@@ -83204,7 +83226,11 @@ module docstring section <em>Prediction API</em>.</p>
         <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"arrival_rates_dict"</span><span class="p">:</span> <span class="n">arrival_rates_dict</span><span class="p">}</span>
         <span class="k">if</span> <span class="n">stratify_by_weekday</span><span class="p">:</span>
             <span class="n">out</span><span class="p">[</span><span class="s2">"arrival_rates_by_weekday"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time_varying_arrival_rates_by_weekday</span><span class="p">(</span>
-                <span class="n">df</span><span class="p">,</span> <span class="n">yta_time_interval</span><span class="p">,</span> <span class="n">num_days</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">verbose</span>
+                <span class="n">df</span><span class="p">,</span>
+                <span class="n">yta_time_interval</span><span class="p">,</span>
+                <span class="n">num_days</span><span class="p">,</span>
+                <span class="n">verbose</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">verbose</span><span class="p">,</span>
+                <span class="n">date_span</span><span class="o">=</span><span class="n">date_span</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">out</span>
 
@@ -83387,6 +83413,20 @@ module docstring section <em>Prediction API</em>.</p>
         <span class="c1"># zero-rate weights via ``_calculate_parameters`` so downstream</span>
         <span class="c1"># ``predict()`` calls remain valid; callers can inspect the counter</span>
         <span class="c1"># after fit to surface configuration mismatches.</span>
+
+        <span class="c1"># Derive the training-window date span from the full (unfiltered)</span>
+        <span class="c1"># training frame.  This is passed to ``_calculate_parameters`` so that</span>
+        <span class="c1"># weekday arrival rates for each filter use the same denominator —</span>
+        <span class="c1"># the number of weekday occurrences in the whole training window —</span>
+        <span class="c1"># rather than the (possibly shorter) span of the filtered subset.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DatetimeIndex</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">training_date_span</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">date</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span>
+                <span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">training_date_span</span> <span class="o">=</span> <span class="kc">None</span>
+
         <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">empty_filter_count</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">filters</span><span class="p">:</span>
@@ -83399,6 +83439,7 @@ module docstring section <em>Prediction API</em>.</p>
                     <span class="n">yta_time_interval</span><span class="p">,</span>
                     <span class="n">num_days</span><span class="p">,</span>
                     <span class="n">stratify_by_weekday</span><span class="o">=</span><span class="n">stratify_by_weekday</span><span class="p">,</span>
+                    <span class="n">date_span</span><span class="o">=</span><span class="n">training_date_span</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"unfiltered"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calculate_parameters</span><span class="p">(</span>
@@ -83406,6 +83447,7 @@ module docstring section <em>Prediction API</em>.</p>
                 <span class="n">yta_time_interval</span><span class="p">,</span>
                 <span class="n">num_days</span><span class="p">,</span>
                 <span class="n">stratify_by_weekday</span><span class="o">=</span><span class="n">stratify_by_weekday</span><span class="p">,</span>
+                <span class="n">date_span</span><span class="o">=</span><span class="n">training_date_span</span><span class="p">,</span>
             <span class="p">)</span>
 
         <span class="n">effective_metadata_days</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_num_days</span><span class="p">(</span><span class="n">train_df</span><span class="p">,</span> <span class="n">num_days</span><span class="p">)</span>
@@ -83976,12 +84018,7 @@ significantly larger than <code>yta_time_interval</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 902</span>
-<span class="normal"> 903</span>
-<span class="normal"> 904</span>
-<span class="normal"> 905</span>
-<span class="normal"> 906</span>
-<span class="normal"> 907</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 907</span>
 <span class="normal"> 908</span>
 <span class="normal"> 909</span>
 <span class="normal"> 910</span>
@@ -84204,7 +84241,28 @@ significantly larger than <code>yta_time_interval</code>.</p>
 <span class="normal">1127</span>
 <span class="normal">1128</span>
 <span class="normal">1129</span>
-<span class="normal">1130</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+<span class="normal">1130</span>
+<span class="normal">1131</span>
+<span class="normal">1132</span>
+<span class="normal">1133</span>
+<span class="normal">1134</span>
+<span class="normal">1135</span>
+<span class="normal">1136</span>
+<span class="normal">1137</span>
+<span class="normal">1138</span>
+<span class="normal">1139</span>
+<span class="normal">1140</span>
+<span class="normal">1141</span>
+<span class="normal">1142</span>
+<span class="normal">1143</span>
+<span class="normal">1144</span>
+<span class="normal">1145</span>
+<span class="normal">1146</span>
+<span class="normal">1147</span>
+<span class="normal">1148</span>
+<span class="normal">1149</span>
+<span class="normal">1150</span>
+<span class="normal">1151</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">train_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">prediction_window</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">timedelta</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -84383,6 +84441,20 @@ significantly larger than <code>yta_time_interval</code>.</p>
     <span class="c1"># zero-rate weights via ``_calculate_parameters`` so downstream</span>
     <span class="c1"># ``predict()`` calls remain valid; callers can inspect the counter</span>
     <span class="c1"># after fit to surface configuration mismatches.</span>
+
+    <span class="c1"># Derive the training-window date span from the full (unfiltered)</span>
+    <span class="c1"># training frame.  This is passed to ``_calculate_parameters`` so that</span>
+    <span class="c1"># weekday arrival rates for each filter use the same denominator —</span>
+    <span class="c1"># the number of weekday occurrences in the whole training window —</span>
+    <span class="c1"># rather than the (possibly shorter) span of the filtered subset.</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DatetimeIndex</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">training_date_span</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">date</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span>
+            <span class="n">train_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">date</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">training_date_span</span> <span class="o">=</span> <span class="kc">None</span>
+
     <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">empty_filter_count</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">filters</span><span class="p">:</span>
@@ -84395,6 +84467,7 @@ significantly larger than <code>yta_time_interval</code>.</p>
                 <span class="n">yta_time_interval</span><span class="p">,</span>
                 <span class="n">num_days</span><span class="p">,</span>
                 <span class="n">stratify_by_weekday</span><span class="o">=</span><span class="n">stratify_by_weekday</span><span class="p">,</span>
+                <span class="n">date_span</span><span class="o">=</span><span class="n">training_date_span</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="s2">"unfiltered"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_calculate_parameters</span><span class="p">(</span>
@@ -84402,6 +84475,7 @@ significantly larger than <code>yta_time_interval</code>.</p>
             <span class="n">yta_time_interval</span><span class="p">,</span>
             <span class="n">num_days</span><span class="p">,</span>
             <span class="n">stratify_by_weekday</span><span class="o">=</span><span class="n">stratify_by_weekday</span><span class="p">,</span>
+            <span class="n">date_span</span><span class="o">=</span><span class="n">training_date_span</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="n">effective_metadata_days</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_num_days</span><span class="p">(</span><span class="n">train_df</span><span class="p">,</span> <span class="n">num_days</span><span class="p">)</span>
@@ -84478,15 +84552,15 @@ significantly larger than <code>yta_time_interval</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1132</span>
-<span class="normal">1133</span>
-<span class="normal">1134</span>
-<span class="normal">1135</span>
-<span class="normal">1136</span>
-<span class="normal">1137</span>
-<span class="normal">1138</span>
-<span class="normal">1139</span>
-<span class="normal">1140</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1153</span>
+<span class="normal">1154</span>
+<span class="normal">1155</span>
+<span class="normal">1156</span>
+<span class="normal">1157</span>
+<span class="normal">1158</span>
+<span class="normal">1159</span>
+<span class="normal">1160</span>
+<span class="normal">1161</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Get the weights computed by the fit method.</span>
 
 <span class="sd">    Returns</span>
@@ -84525,16 +84599,16 @@ as first positional) remains supported with <code>DeprecationWarning</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1142</span>
-<span class="normal">1143</span>
-<span class="normal">1144</span>
-<span class="normal">1145</span>
-<span class="normal">1146</span>
-<span class="normal">1147</span>
-<span class="normal">1148</span>
-<span class="normal">1149</span>
-<span class="normal">1150</span>
-<span class="normal">1151</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@abstractmethod</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1163</span>
+<span class="normal">1164</span>
+<span class="normal">1165</span>
+<span class="normal">1166</span>
+<span class="normal">1167</span>
+<span class="normal">1168</span>
+<span class="normal">1169</span>
+<span class="normal">1170</span>
+<span class="normal">1171</span>
+<span class="normal">1172</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@abstractmethod</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Predict the bed-demand count distribution per ``weights`` key; subclasses implement.</span>
 
@@ -84766,28 +84840,7 @@ opted into at fit time.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1173</span>
-<span class="normal">1174</span>
-<span class="normal">1175</span>
-<span class="normal">1176</span>
-<span class="normal">1177</span>
-<span class="normal">1178</span>
-<span class="normal">1179</span>
-<span class="normal">1180</span>
-<span class="normal">1181</span>
-<span class="normal">1182</span>
-<span class="normal">1183</span>
-<span class="normal">1184</span>
-<span class="normal">1185</span>
-<span class="normal">1186</span>
-<span class="normal">1187</span>
-<span class="normal">1188</span>
-<span class="normal">1189</span>
-<span class="normal">1190</span>
-<span class="normal">1191</span>
-<span class="normal">1192</span>
-<span class="normal">1193</span>
-<span class="normal">1194</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1194</span>
 <span class="normal">1195</span>
 <span class="normal">1196</span>
 <span class="normal">1197</span>
@@ -84851,7 +84904,28 @@ opted into at fit time.</p>
 <span class="normal">1255</span>
 <span class="normal">1256</span>
 <span class="normal">1257</span>
-<span class="normal">1258</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict_mean</span><span class="p">(</span>
+<span class="normal">1258</span>
+<span class="normal">1259</span>
+<span class="normal">1260</span>
+<span class="normal">1261</span>
+<span class="normal">1262</span>
+<span class="normal">1263</span>
+<span class="normal">1264</span>
+<span class="normal">1265</span>
+<span class="normal">1266</span>
+<span class="normal">1267</span>
+<span class="normal">1268</span>
+<span class="normal">1269</span>
+<span class="normal">1270</span>
+<span class="normal">1271</span>
+<span class="normal">1272</span>
+<span class="normal">1273</span>
+<span class="normal">1274</span>
+<span class="normal">1275</span>
+<span class="normal">1276</span>
+<span class="normal">1277</span>
+<span class="normal">1278</span>
+<span class="normal">1279</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict_mean</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="o">*</span><span class="n">args</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -85108,28 +85182,7 @@ Result: admitted in slice t ~ Poisson(λ_t θ_t); total admitted ~ Poisson(Σ_t 
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1423</span>
-<span class="normal">1424</span>
-<span class="normal">1425</span>
-<span class="normal">1426</span>
-<span class="normal">1427</span>
-<span class="normal">1428</span>
-<span class="normal">1429</span>
-<span class="normal">1430</span>
-<span class="normal">1431</span>
-<span class="normal">1432</span>
-<span class="normal">1433</span>
-<span class="normal">1434</span>
-<span class="normal">1435</span>
-<span class="normal">1436</span>
-<span class="normal">1437</span>
-<span class="normal">1438</span>
-<span class="normal">1439</span>
-<span class="normal">1440</span>
-<span class="normal">1441</span>
-<span class="normal">1442</span>
-<span class="normal">1443</span>
-<span class="normal">1444</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1444</span>
 <span class="normal">1445</span>
 <span class="normal">1446</span>
 <span class="normal">1447</span>
@@ -85313,7 +85366,28 @@ Result: admitted in slice t ~ Poisson(λ_t θ_t); total admitted ~ Poisson(Σ_t 
 <span class="normal">1625</span>
 <span class="normal">1626</span>
 <span class="normal">1627</span>
-<span class="normal">1628</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ParametricIncomingAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
+<span class="normal">1628</span>
+<span class="normal">1629</span>
+<span class="normal">1630</span>
+<span class="normal">1631</span>
+<span class="normal">1632</span>
+<span class="normal">1633</span>
+<span class="normal">1634</span>
+<span class="normal">1635</span>
+<span class="normal">1636</span>
+<span class="normal">1637</span>
+<span class="normal">1638</span>
+<span class="normal">1639</span>
+<span class="normal">1640</span>
+<span class="normal">1641</span>
+<span class="normal">1642</span>
+<span class="normal">1643</span>
+<span class="normal">1644</span>
+<span class="normal">1645</span>
+<span class="normal">1646</span>
+<span class="normal">1647</span>
+<span class="normal">1648</span>
+<span class="normal">1649</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ParametricIncomingAdmissionPredictor</span><span class="p">(</span><span class="n">IncomingAdmissionPredictor</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A predictor for estimating hospital admissions using parametric curves.</span>
 
 <span class="sd">    This predictor uses Poisson-distributed arrivals per time slice and slice-wise</span>
@@ -85737,28 +85811,7 @@ total ~ Poisson(Σ_t λ_t θ_t).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/predictors/incoming_admission_predictors.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1466</span>
-<span class="normal">1467</span>
-<span class="normal">1468</span>
-<span class="normal">1469</span>
-<span class="normal">1470</span>
-<span class="normal">1471</span>
-<span class="normal">1472</span>
-<span class="normal">1473</span>
-<span class="normal">1474</span>
-<span class="normal">1475</span>
-<span class="normal">1476</span>
-<span class="normal">1477</span>
-<span class="normal">1478</span>
-<span class="normal">1479</span>
-<span class="normal">1480</span>
-<span class="normal">1481</span>
-<span class="normal">1482</span>
-<span class="normal">1483</span>
-<span class="normal">1484</span>
-<span class="normal">1485</span>
-<span class="normal">1486</span>
-<span class="normal">1487</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1487</span>
 <span class="normal">1488</span>
 <span class="normal">1489</span>
 <span class="normal">1490</span>
@@ -85849,7 +85902,28 @@ total ~ Poisson(Σ_t λ_t θ_t).</p>
 <span class="normal">1575</span>
 <span class="normal">1576</span>
 <span class="normal">1577</span>
-<span class="normal">1578</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
+<span class="normal">1578</span>
+<span class="normal">1579</span>
+<span class="normal">1580</span>
+<span class="normal">1581</span>
+<span class="normal">1582</span>
+<span class="normal">1583</span>
+<span class="normal">1584</span>
+<span class="normal">1585</span>
+<span class="normal">1586</span>
+<span class="normal">1587</span>
+<span class="normal">1588</span>
+<span class="normal">1589</span>
+<span class="normal">1590</span>
+<span class="normal">1591</span>
+<span class="normal">1592</span>
+<span class="normal">1593</span>
+<span class="normal">1594</span>
+<span class="normal">1595</span>
+<span class="normal">1596</span>
+<span class="normal">1597</span>
+<span class="normal">1598</span>
+<span class="normal">1599</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="o">*</span><span class="n">args</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -98648,7 +98722,7 @@ snapshot dates to corresponding indices.</p>
               </td>
             </tr>
             <tr class="doc-section-item">
-              <td><code><a class="autorefs autorefs-internal" title="prepare_patient_snapshots(df, prediction_time, exclude_columns=[], single_snapshot_per_visit=True, visit_col=None, label_col='is_admitted') (patientflow.prepare.prepare_patient_snapshots)" href="#patientflow.prepare.prepare_patient_snapshots">prepare_patient_snapshots</a></code></td>
+              <td><code><a class="autorefs autorefs-internal" title="prepare_patient_snapshots(df, prediction_time, exclude_columns=[], single_snapshot_per_visit=True, visit_col=None, label_col='is_admitted', seed=42) (patientflow.prepare.prepare_patient_snapshots)" href="#patientflow.prepare.prepare_patient_snapshots">prepare_patient_snapshots</a></code></td>
               <td>
                 <div class="doc-md-description">
                   <p>Filters the DataFrame by prediction time and optionally selects one snapshot per visit.</p>
@@ -99447,12 +99521,7 @@ False otherwise</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/prepare.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">858</span>
-<span class="normal">859</span>
-<span class="normal">860</span>
-<span class="normal">861</span>
-<span class="normal">862</span>
-<span class="normal">863</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">863</span>
 <span class="normal">864</span>
 <span class="normal">865</span>
 <span class="normal">866</span>
@@ -99520,7 +99589,12 @@ False otherwise</p>
 <span class="normal">928</span>
 <span class="normal">929</span>
 <span class="normal">930</span>
-<span class="normal">931</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">additional_details</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">col_name</span><span class="p">):</span>
+<span class="normal">931</span>
+<span class="normal">932</span>
+<span class="normal">933</span>
+<span class="normal">934</span>
+<span class="normal">935</span>
+<span class="normal">936</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">additional_details</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">col_name</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Generate additional statistical details about a column's contents.</span>
 
 <span class="sd">    Parameters</span>
@@ -101403,12 +101477,7 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/prepare.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">934</span>
-<span class="normal">935</span>
-<span class="normal">936</span>
-<span class="normal">937</span>
-<span class="normal">938</span>
-<span class="normal">939</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">939</span>
 <span class="normal">940</span>
 <span class="normal">941</span>
 <span class="normal">942</span>
@@ -101421,7 +101490,12 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 <span class="normal">949</span>
 <span class="normal">950</span>
 <span class="normal">951</span>
-<span class="normal">952</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">find_group_for_colname</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">dict_col_groups</span><span class="p">):</span>
+<span class="normal">952</span>
+<span class="normal">953</span>
+<span class="normal">954</span>
+<span class="normal">955</span>
+<span class="normal">956</span>
+<span class="normal">957</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">find_group_for_colname</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">dict_col_groups</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Find the group name that a column belongs to in the column groups dictionary.</span>
 
 <span class="sd">    Parameters</span>
@@ -101516,12 +101590,7 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/prepare.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">819</span>
-<span class="normal">820</span>
-<span class="normal">821</span>
-<span class="normal">822</span>
-<span class="normal">823</span>
-<span class="normal">824</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">824</span>
 <span class="normal">825</span>
 <span class="normal">826</span>
 <span class="normal">827</span>
@@ -101552,7 +101621,12 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 <span class="normal">852</span>
 <span class="normal">853</span>
 <span class="normal">854</span>
-<span class="normal">855</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_description</span><span class="p">(</span><span class="n">col_name</span><span class="p">):</span>
+<span class="normal">855</span>
+<span class="normal">856</span>
+<span class="normal">857</span>
+<span class="normal">858</span>
+<span class="normal">859</span>
+<span class="normal">860</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_description</span><span class="p">(</span><span class="n">col_name</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Generate a description for a column based on its name and manual descriptions.</span>
 
 <span class="sd">    Parameters</span>
@@ -101723,12 +101797,7 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/prepare.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">765</span>
-<span class="normal">766</span>
-<span class="normal">767</span>
-<span class="normal">768</span>
-<span class="normal">769</span>
-<span class="normal">770</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">770</span>
 <span class="normal">771</span>
 <span class="normal">772</span>
 <span class="normal">773</span>
@@ -101774,7 +101843,12 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 <span class="normal">813</span>
 <span class="normal">814</span>
 <span class="normal">815</span>
-<span class="normal">816</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prepare_group_snapshot_dict</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">start_dt</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">end_dt</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="normal">816</span>
+<span class="normal">817</span>
+<span class="normal">818</span>
+<span class="normal">819</span>
+<span class="normal">820</span>
+<span class="normal">821</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prepare_group_snapshot_dict</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">start_dt</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">end_dt</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Prepare a dictionary mapping snapshot dates to their corresponding snapshot indices.</span>
 
 <span class="sd">    Parameters</span>
@@ -101836,7 +101910,7 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 
 
 <h3 id="patientflow.prepare.prepare_patient_snapshots" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">prepare_patient_snapshots</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">prediction_time</span><span class="p">,</span> <span class="n">exclude_columns</span><span class="o">=</span><span class="p">[],</span> <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">visit_col</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">label_col</span><span class="o">=</span><span class="s1">'is_admitted'</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">prepare_patient_snapshots</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">prediction_time</span><span class="p">,</span> <span class="n">exclude_columns</span><span class="o">=</span><span class="p">[],</span> <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">visit_col</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">label_col</span><span class="o">=</span><span class="s1">'is_admitted'</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span></code>
 
 </h3>
 
@@ -101951,6 +102025,24 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
             </td>
             <td>
                   <code>&#39;is_admitted&#39;</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>seed</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seed for snapshot selection via <code>select_one_snapshot_per_visit</code>,
+by default 42. Ignored when <code>single_snapshot_per_visit</code> is False
+or when <code>df</code> already has a <code>random_number</code> column.</p>
+              </div>
+            </td>
+            <td>
+                  <code>42</code>
             </td>
           </tr>
       </tbody>
@@ -102086,13 +102178,19 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 <span class="normal">759</span>
 <span class="normal">760</span>
 <span class="normal">761</span>
-<span class="normal">762</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prepare_patient_snapshots</span><span class="p">(</span>
+<span class="normal">762</span>
+<span class="normal">763</span>
+<span class="normal">764</span>
+<span class="normal">765</span>
+<span class="normal">766</span>
+<span class="normal">767</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prepare_patient_snapshots</span><span class="p">(</span>
     <span class="n">df</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">,</span>
     <span class="n">exclude_columns</span><span class="o">=</span><span class="p">[],</span>
     <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="n">visit_col</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">label_col</span><span class="o">=</span><span class="s2">"is_admitted"</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Prepare patient snapshots for model training or prediction.</span>
 
@@ -102110,6 +102208,10 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 <span class="sd">        Name of the column containing visit identifiers, required if single_snapshot_per_visit is True</span>
 <span class="sd">    label_col : str, optional</span>
 <span class="sd">        Name of the column containing the target labels, by default "is_admitted"</span>
+<span class="sd">    seed : int or None, optional</span>
+<span class="sd">        Seed for snapshot selection via ``select_one_snapshot_per_visit``,</span>
+<span class="sd">        by default 42. Ignored when ``single_snapshot_per_visit`` is False</span>
+<span class="sd">        or when ``df`` already has a ``random_number`` column.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -102152,7 +102254,7 @@ elsewhere in the library use <code>warnings.warn</code>; long orchestrators such
 
     <span class="k">if</span> <span class="n">single_snapshot_per_visit</span><span class="p">:</span>
         <span class="c1"># Select one row for each visit</span>
-        <span class="n">df_single</span> <span class="o">=</span> <span class="n">select_one_snapshot_per_visit</span><span class="p">(</span><span class="n">df_tod</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">)</span>
+        <span class="n">df_single</span> <span class="o">=</span> <span class="n">select_one_snapshot_per_visit</span><span class="p">(</span><span class="n">df_tod</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
         <span class="c1"># Create label array with the same index</span>
         <span class="n">y</span> <span class="o">=</span> <span class="n">df_single</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">label_col</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
         <span class="c1"># Drop specified columns and ensure we do not reset the index.</span>
@@ -102566,12 +102668,7 @@ input <code>df</code> is not modified.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/prepare.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 987</span>
-<span class="normal"> 988</span>
-<span class="normal"> 989</span>
-<span class="normal"> 990</span>
-<span class="normal"> 991</span>
-<span class="normal"> 992</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 992</span>
 <span class="normal"> 993</span>
 <span class="normal"> 994</span>
 <span class="normal"> 995</span>
@@ -102658,7 +102755,12 @@ input <code>df</code> is not modified.</p>
 <span class="normal">1076</span>
 <span class="normal">1077</span>
 <span class="normal">1078</span>
-<span class="normal">1079</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">write_data_dict</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">dict_name</span><span class="p">,</span> <span class="n">dict_path</span><span class="p">):</span>
+<span class="normal">1079</span>
+<span class="normal">1080</span>
+<span class="normal">1081</span>
+<span class="normal">1082</span>
+<span class="normal">1083</span>
+<span class="normal">1084</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">write_data_dict</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">dict_name</span><span class="p">,</span> <span class="n">dict_path</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Write a data dictionary for a DataFrame to both Markdown and CSV formats.</span>
 
 <span class="sd">    Parameters</span>
@@ -103115,10 +103217,10 @@ using time series cross-validation.</p>
               </td>
             </tr>
             <tr class="doc-section-item">
-              <td><code><a class="autorefs autorefs-internal" title="chronological_cross_validation(pipeline, X, y, n_splits=5) (patientflow.train.classifiers.chronological_cross_validation)" href="#patientflow.train.classifiers.chronological_cross_validation">chronological_cross_validation</a></code></td>
+              <td><code><a class="autorefs autorefs-internal" title="cross_validate(pipeline, X, y, n_splits=5, random_state=42) (patientflow.train.classifiers.cross_validate)" href="#patientflow.train.classifiers.cross_validate">cross_validate</a></code></td>
               <td>
                 <div class="doc-md-description">
-                  <p>Perform time series cross-validation with multiple metrics</p>
+                  <p>Perform stratified k-fold cross-validation with multiple metrics</p>
                 </div>
               </td>
             </tr>
@@ -103663,22 +103765,22 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">468</span>
-<span class="normal">469</span>
-<span class="normal">470</span>
-<span class="normal">471</span>
-<span class="normal">472</span>
-<span class="normal">473</span>
-<span class="normal">474</span>
-<span class="normal">475</span>
-<span class="normal">476</span>
-<span class="normal">477</span>
-<span class="normal">478</span>
-<span class="normal">479</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">479</span>
 <span class="normal">480</span>
 <span class="normal">481</span>
 <span class="normal">482</span>
-<span class="normal">483</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">calculate_class_balance</span><span class="p">(</span><span class="n">y</span><span class="p">:</span> <span class="n">Series</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="normal">483</span>
+<span class="normal">484</span>
+<span class="normal">485</span>
+<span class="normal">486</span>
+<span class="normal">487</span>
+<span class="normal">488</span>
+<span class="normal">489</span>
+<span class="normal">490</span>
+<span class="normal">491</span>
+<span class="normal">492</span>
+<span class="normal">493</span>
+<span class="normal">494</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">calculate_class_balance</span><span class="p">(</span><span class="n">y</span><span class="p">:</span> <span class="n">Series</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Calculate class balance ratios for target labels.</span>
 
 <span class="sd">    Parameters</span>
@@ -103694,227 +103796,6 @@ columns get consistent kind and defaults.</p>
     <span class="n">counter</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
     <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="bp">cls</span><span class="p">:</span> <span class="n">count</span> <span class="o">/</span> <span class="n">total</span> <span class="k">for</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">counter</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</code></pre></div></td></tr></table></div>
-            </details>
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h4 id="patientflow.train.classifiers.chronological_cross_validation" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">chronological_cross_validation</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span></code>
-
-</h4>
-
-
-    <div class="doc doc-contents ">
-
-        <p>Perform time series cross-validation with multiple metrics.</p>
-
-
-<p><span class="doc-section-title">Parameters:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-          <th>Default</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                <code>pipeline</code>
-            </td>
-            <td>
-                  <code><span title="sklearn.pipeline.Pipeline">Pipeline</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Sklearn pipeline to evaluate</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>X</code>
-            </td>
-            <td>
-                  <code><span title="pandas.DataFrame">DataFrame</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Feature matrix</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>y</code>
-            </td>
-            <td>
-                  <code><span title="pandas.Series">Series</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Target labels</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>n_splits</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Number of time series splits, by default 5</p>
-              </div>
-            </td>
-            <td>
-                  <code>5</code>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-    <p><span class="doc-section-title">Returns:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                  <code><a class="autorefs autorefs-external" title="typing.Dict" href="https://docs.python.org/3/library/typing.html#typing.Dict">Dict</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a>]</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Dictionary containing training and validation metrics</p>
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-            <details class="mkdocstrings-source">
-              <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">340</span>
-<span class="normal">341</span>
-<span class="normal">342</span>
-<span class="normal">343</span>
-<span class="normal">344</span>
-<span class="normal">345</span>
-<span class="normal">346</span>
-<span class="normal">347</span>
-<span class="normal">348</span>
-<span class="normal">349</span>
-<span class="normal">350</span>
-<span class="normal">351</span>
-<span class="normal">352</span>
-<span class="normal">353</span>
-<span class="normal">354</span>
-<span class="normal">355</span>
-<span class="normal">356</span>
-<span class="normal">357</span>
-<span class="normal">358</span>
-<span class="normal">359</span>
-<span class="normal">360</span>
-<span class="normal">361</span>
-<span class="normal">362</span>
-<span class="normal">363</span>
-<span class="normal">364</span>
-<span class="normal">365</span>
-<span class="normal">366</span>
-<span class="normal">367</span>
-<span class="normal">368</span>
-<span class="normal">369</span>
-<span class="normal">370</span>
-<span class="normal">371</span>
-<span class="normal">372</span>
-<span class="normal">373</span>
-<span class="normal">374</span>
-<span class="normal">375</span>
-<span class="normal">376</span>
-<span class="normal">377</span>
-<span class="normal">378</span>
-<span class="normal">379</span>
-<span class="normal">380</span>
-<span class="normal">381</span>
-<span class="normal">382</span>
-<span class="normal">383</span>
-<span class="normal">384</span>
-<span class="normal">385</span>
-<span class="normal">386</span>
-<span class="normal">387</span>
-<span class="normal">388</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">chronological_cross_validation</span><span class="p">(</span>
-    <span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">X</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">Series</span><span class="p">,</span> <span class="n">n_splits</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Perform time series cross-validation with multiple metrics.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    pipeline : Pipeline</span>
-<span class="sd">        Sklearn pipeline to evaluate</span>
-<span class="sd">    X : DataFrame</span>
-<span class="sd">        Feature matrix</span>
-<span class="sd">    y : Series</span>
-<span class="sd">        Target labels</span>
-<span class="sd">    n_splits : int, optional</span>
-<span class="sd">        Number of time series splits, by default 5</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    Dict[str, float]</span>
-<span class="sd">        Dictionary containing training and validation metrics</span>
-<span class="sd">    """</span>
-    <span class="n">tscv</span> <span class="o">=</span> <span class="n">TimeSeriesSplit</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="n">n_splits</span><span class="p">)</span>
-
-    <span class="n">train_metrics</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">valid_metrics</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-
-    <span class="k">for</span> <span class="n">train_idx</span><span class="p">,</span> <span class="n">valid_idx</span> <span class="ow">in</span> <span class="n">tscv</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
-        <span class="n">X_train</span><span class="p">,</span> <span class="n">X_valid</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">valid_idx</span><span class="p">]</span>
-        <span class="n">y_train</span><span class="p">,</span> <span class="n">y_valid</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">valid_idx</span><span class="p">]</span>
-
-        <span class="n">pipeline</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
-        <span class="n">train_preds</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_train</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
-        <span class="n">valid_preds</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_valid</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
-
-        <span class="n">train_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluate_predictions</span><span class="p">(</span><span class="n">y_train</span><span class="p">,</span> <span class="n">train_preds</span><span class="p">))</span>
-        <span class="n">valid_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluate_predictions</span><span class="p">(</span><span class="n">y_valid</span><span class="p">,</span> <span class="n">valid_preds</span><span class="p">))</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">aggregate_metrics</span><span class="p">(</span><span class="n">metrics_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-        <span class="k">return</span> <span class="p">{</span>
-            <span class="n">field</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="nb">getattr</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">field</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics_list</span><span class="p">])</span>
-            <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">FoldResults</span><span class="o">.</span><span class="n">__dataclass_fields__</span>
-        <span class="p">}</span>
-
-    <span class="n">train_means</span> <span class="o">=</span> <span class="n">aggregate_metrics</span><span class="p">(</span><span class="n">train_metrics</span><span class="p">)</span>
-    <span class="n">valid_means</span> <span class="o">=</span> <span class="n">aggregate_metrics</span><span class="p">(</span><span class="n">valid_metrics</span><span class="p">)</span>
-
-    <span class="k">return</span> <span class="p">{</span><span class="sa">f</span><span class="s2">"train_</span><span class="si">{</span><span class="n">metric</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">metric</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">train_means</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">|</span> <span class="p">{</span>
-        <span class="sa">f</span><span class="s2">"valid_</span><span class="si">{</span><span class="n">metric</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">metric</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">valid_means</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">}</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -104087,18 +103968,7 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">595</span>
-<span class="normal">596</span>
-<span class="normal">597</span>
-<span class="normal">598</span>
-<span class="normal">599</span>
-<span class="normal">600</span>
-<span class="normal">601</span>
-<span class="normal">602</span>
-<span class="normal">603</span>
-<span class="normal">604</span>
-<span class="normal">605</span>
-<span class="normal">606</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">606</span>
 <span class="normal">607</span>
 <span class="normal">608</span>
 <span class="normal">609</span>
@@ -104128,7 +103998,18 @@ columns get consistent kind and defaults.</p>
 <span class="normal">633</span>
 <span class="normal">634</span>
 <span class="normal">635</span>
-<span class="normal">636</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">create_balance_info</span><span class="p">(</span>
+<span class="normal">636</span>
+<span class="normal">637</span>
+<span class="normal">638</span>
+<span class="normal">639</span>
+<span class="normal">640</span>
+<span class="normal">641</span>
+<span class="normal">642</span>
+<span class="normal">643</span>
+<span class="normal">644</span>
+<span class="normal">645</span>
+<span class="normal">646</span>
+<span class="normal">647</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">create_balance_info</span><span class="p">(</span>
     <span class="n">is_balanced</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">original_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">balanced_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
@@ -104262,18 +104143,7 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">426</span>
-<span class="normal">427</span>
-<span class="normal">428</span>
-<span class="normal">429</span>
-<span class="normal">430</span>
-<span class="normal">431</span>
-<span class="normal">432</span>
-<span class="normal">433</span>
-<span class="normal">434</span>
-<span class="normal">435</span>
-<span class="normal">436</span>
-<span class="normal">437</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">437</span>
 <span class="normal">438</span>
 <span class="normal">439</span>
 <span class="normal">440</span>
@@ -104301,7 +104171,18 @@ columns get consistent kind and defaults.</p>
 <span class="normal">462</span>
 <span class="normal">463</span>
 <span class="normal">464</span>
-<span class="normal">465</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">create_column_transformer</span><span class="p">(</span>
+<span class="normal">465</span>
+<span class="normal">466</span>
+<span class="normal">467</span>
+<span class="normal">468</span>
+<span class="normal">469</span>
+<span class="normal">470</span>
+<span class="normal">471</span>
+<span class="normal">472</span>
+<span class="normal">473</span>
+<span class="normal">474</span>
+<span class="normal">475</span>
+<span class="normal">476</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">create_column_transformer</span><span class="p">(</span>
     <span class="n">df</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">ordinal_mappings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ColumnTransformer</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Create a column transformer using `infer_feature_kind()` per column.</span>
@@ -104341,6 +104222,258 @@ columns get consistent kind and defaults.</p>
         <span class="n">transformers</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">col</span><span class="p">,</span> <span class="n">trans</span><span class="p">,</span> <span class="p">[</span><span class="n">col</span><span class="p">]))</span>
 
     <span class="k">return</span> <span class="n">ColumnTransformer</span><span class="p">(</span><span class="n">transformers</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="patientflow.train.classifiers.cross_validate" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">cross_validate</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Perform stratified k-fold cross-validation with multiple metrics.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>pipeline</code>
+            </td>
+            <td>
+                  <code><span title="sklearn.pipeline.Pipeline">Pipeline</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Sklearn pipeline to evaluate.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>X</code>
+            </td>
+            <td>
+                  <code><span title="pandas.DataFrame">DataFrame</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Feature matrix.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>y</code>
+            </td>
+            <td>
+                  <code><span title="pandas.Series">Series</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Target labels.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>n_splits</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Number of folds, by default 5.</p>
+              </div>
+            </td>
+            <td>
+                  <code>5</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>random_state</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seed for the fold split, by default 42.</p>
+              </div>
+            </td>
+            <td>
+                  <code>42</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-external" title="typing.Dict" href="https://docs.python.org/3/library/typing.html#typing.Dict">Dict</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Dictionary containing training and validation metrics averaged
+across folds.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span>
+<span class="normal">347</span>
+<span class="normal">348</span>
+<span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
+<span class="normal">352</span>
+<span class="normal">353</span>
+<span class="normal">354</span>
+<span class="normal">355</span>
+<span class="normal">356</span>
+<span class="normal">357</span>
+<span class="normal">358</span>
+<span class="normal">359</span>
+<span class="normal">360</span>
+<span class="normal">361</span>
+<span class="normal">362</span>
+<span class="normal">363</span>
+<span class="normal">364</span>
+<span class="normal">365</span>
+<span class="normal">366</span>
+<span class="normal">367</span>
+<span class="normal">368</span>
+<span class="normal">369</span>
+<span class="normal">370</span>
+<span class="normal">371</span>
+<span class="normal">372</span>
+<span class="normal">373</span>
+<span class="normal">374</span>
+<span class="normal">375</span>
+<span class="normal">376</span>
+<span class="normal">377</span>
+<span class="normal">378</span>
+<span class="normal">379</span>
+<span class="normal">380</span>
+<span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span>
+<span class="normal">385</span>
+<span class="normal">386</span>
+<span class="normal">387</span>
+<span class="normal">388</span>
+<span class="normal">389</span>
+<span class="normal">390</span>
+<span class="normal">391</span>
+<span class="normal">392</span>
+<span class="normal">393</span>
+<span class="normal">394</span>
+<span class="normal">395</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">cross_validate</span><span class="p">(</span>
+    <span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span>
+    <span class="n">X</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">y</span><span class="p">:</span> <span class="n">Series</span><span class="p">,</span>
+    <span class="n">n_splits</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">random_state</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Perform stratified k-fold cross-validation with multiple metrics.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    pipeline : Pipeline</span>
+<span class="sd">        Sklearn pipeline to evaluate.</span>
+<span class="sd">    X : DataFrame</span>
+<span class="sd">        Feature matrix.</span>
+<span class="sd">    y : Series</span>
+<span class="sd">        Target labels.</span>
+<span class="sd">    n_splits : int, optional</span>
+<span class="sd">        Number of folds, by default 5.</span>
+<span class="sd">    random_state : int or None, optional</span>
+<span class="sd">        Seed for the fold split, by default 42.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    Dict[str, float]</span>
+<span class="sd">        Dictionary containing training and validation metrics averaged</span>
+<span class="sd">        across folds.</span>
+<span class="sd">    """</span>
+    <span class="n">skf</span> <span class="o">=</span> <span class="n">StratifiedKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="n">n_splits</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">random_state</span><span class="p">)</span>
+
+    <span class="n">train_metrics</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">valid_metrics</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">train_idx</span><span class="p">,</span> <span class="n">valid_idx</span> <span class="ow">in</span> <span class="n">skf</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+        <span class="n">X_train</span><span class="p">,</span> <span class="n">X_valid</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">valid_idx</span><span class="p">]</span>
+        <span class="n">y_train</span><span class="p">,</span> <span class="n">y_valid</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">valid_idx</span><span class="p">]</span>
+
+        <span class="n">pipeline</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+        <span class="n">train_preds</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_train</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">valid_preds</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_valid</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">train_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluate_predictions</span><span class="p">(</span><span class="n">y_train</span><span class="p">,</span> <span class="n">train_preds</span><span class="p">))</span>
+        <span class="n">valid_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluate_predictions</span><span class="p">(</span><span class="n">y_valid</span><span class="p">,</span> <span class="n">valid_preds</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">aggregate_metrics</span><span class="p">(</span><span class="n">metrics_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">FoldResults</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">field</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="nb">getattr</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">field</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics_list</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">FoldResults</span><span class="o">.</span><span class="n">__dataclass_fields__</span>
+        <span class="p">}</span>
+
+    <span class="n">train_means</span> <span class="o">=</span> <span class="n">aggregate_metrics</span><span class="p">(</span><span class="n">train_metrics</span><span class="p">)</span>
+    <span class="n">valid_means</span> <span class="o">=</span> <span class="n">aggregate_metrics</span><span class="p">(</span><span class="n">valid_metrics</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="p">{</span><span class="sa">f</span><span class="s2">"train_</span><span class="si">{</span><span class="n">metric</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">metric</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">train_means</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">|</span> <span class="p">{</span>
+        <span class="sa">f</span><span class="s2">"valid_</span><span class="si">{</span><span class="n">metric</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">metric</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">valid_means</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -104449,18 +104582,7 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">639</span>
-<span class="normal">640</span>
-<span class="normal">641</span>
-<span class="normal">642</span>
-<span class="normal">643</span>
-<span class="normal">644</span>
-<span class="normal">645</span>
-<span class="normal">646</span>
-<span class="normal">647</span>
-<span class="normal">648</span>
-<span class="normal">649</span>
-<span class="normal">650</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">650</span>
 <span class="normal">651</span>
 <span class="normal">652</span>
 <span class="normal">653</span>
@@ -104473,7 +104595,18 @@ columns get consistent kind and defaults.</p>
 <span class="normal">660</span>
 <span class="normal">661</span>
 <span class="normal">662</span>
-<span class="normal">663</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_model</span><span class="p">(</span>
+<span class="normal">663</span>
+<span class="normal">664</span>
+<span class="normal">665</span>
+<span class="normal">666</span>
+<span class="normal">667</span>
+<span class="normal">668</span>
+<span class="normal">669</span>
+<span class="normal">670</span>
+<span class="normal">671</span>
+<span class="normal">672</span>
+<span class="normal">673</span>
+<span class="normal">674</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_model</span><span class="p">(</span>
     <span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">X_test</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">y_test</span><span class="p">:</span> <span class="n">Series</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Evaluate model on test set.</span>
@@ -104795,18 +104928,7 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">539</span>
-<span class="normal">540</span>
-<span class="normal">541</span>
-<span class="normal">542</span>
-<span class="normal">543</span>
-<span class="normal">544</span>
-<span class="normal">545</span>
-<span class="normal">546</span>
-<span class="normal">547</span>
-<span class="normal">548</span>
-<span class="normal">549</span>
-<span class="normal">550</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">550</span>
 <span class="normal">551</span>
 <span class="normal">552</span>
 <span class="normal">553</span>
@@ -104848,7 +104970,18 @@ columns get consistent kind and defaults.</p>
 <span class="normal">589</span>
 <span class="normal">590</span>
 <span class="normal">591</span>
-<span class="normal">592</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_dataset_metadata</span><span class="p">(</span>
+<span class="normal">592</span>
+<span class="normal">593</span>
+<span class="normal">594</span>
+<span class="normal">595</span>
+<span class="normal">596</span>
+<span class="normal">597</span>
+<span class="normal">598</span>
+<span class="normal">599</span>
+<span class="normal">600</span>
+<span class="normal">601</span>
+<span class="normal">602</span>
+<span class="normal">603</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_dataset_metadata</span><span class="p">(</span>
     <span class="n">X_train</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">X_valid</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">y_train</span><span class="p">:</span> <span class="n">Series</span><span class="p">,</span>
@@ -105001,18 +105134,7 @@ columns get consistent kind and defaults.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">497</span>
-<span class="normal">498</span>
-<span class="normal">499</span>
-<span class="normal">500</span>
-<span class="normal">501</span>
-<span class="normal">502</span>
-<span class="normal">503</span>
-<span class="normal">504</span>
-<span class="normal">505</span>
-<span class="normal">506</span>
-<span class="normal">507</span>
-<span class="normal">508</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">508</span>
 <span class="normal">509</span>
 <span class="normal">510</span>
 <span class="normal">511</span>
@@ -105040,7 +105162,18 @@ columns get consistent kind and defaults.</p>
 <span class="normal">533</span>
 <span class="normal">534</span>
 <span class="normal">535</span>
-<span class="normal">536</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_feature_metadata</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeatureMetadata</span><span class="p">:</span>
+<span class="normal">536</span>
+<span class="normal">537</span>
+<span class="normal">538</span>
+<span class="normal">539</span>
+<span class="normal">540</span>
+<span class="normal">541</span>
+<span class="normal">542</span>
+<span class="normal">543</span>
+<span class="normal">544</span>
+<span class="normal">545</span>
+<span class="normal">546</span>
+<span class="normal">547</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_feature_metadata</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeatureMetadata</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Extract feature names and importances from pipeline.</span>
 
@@ -105416,18 +105549,7 @@ mixed Python types (e.g. <code>True</code> / <code>None</code>) remain categoric
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">391</span>
-<span class="normal">392</span>
-<span class="normal">393</span>
-<span class="normal">394</span>
-<span class="normal">395</span>
-<span class="normal">396</span>
-<span class="normal">397</span>
-<span class="normal">398</span>
-<span class="normal">399</span>
-<span class="normal">400</span>
-<span class="normal">401</span>
-<span class="normal">402</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">402</span>
 <span class="normal">403</span>
 <span class="normal">404</span>
 <span class="normal">405</span>
@@ -105448,7 +105570,18 @@ mixed Python types (e.g. <code>True</code> / <code>None</code>) remain categoric
 <span class="normal">420</span>
 <span class="normal">421</span>
 <span class="normal">422</span>
-<span class="normal">423</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initialise_model</span><span class="p">(</span>
+<span class="normal">423</span>
+<span class="normal">424</span>
+<span class="normal">425</span>
+<span class="normal">426</span>
+<span class="normal">427</span>
+<span class="normal">428</span>
+<span class="normal">429</span>
+<span class="normal">430</span>
+<span class="normal">431</span>
+<span class="normal">432</span>
+<span class="normal">433</span>
+<span class="normal">434</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">initialise_model</span><span class="p">(</span>
     <span class="n">model_class</span><span class="p">:</span> <span class="n">Type</span><span class="p">,</span>
     <span class="n">params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">xgb_specific_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -105871,9 +106004,11 @@ calibration).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Seed for the local generator that undersamples the majority class
-when <code>use_balanced_training</code> is True, by default 42. None draws
-without a seed. Recorded in the balance metadata.</p>
+                <p>Seed for snapshot selection (via <code>prepare_patient_snapshots</code>),
+stratified k-fold cross-validation, and the local generator that
+undersamples the majority class when <code>use_balanced_training</code> is
+True, by default 42. None draws without a seed. Recorded in the
+balance metadata.</p>
               </div>
             </td>
             <td>
@@ -105914,18 +106049,7 @@ without a seed. Recorded in the balance metadata.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 666</span>
-<span class="normal"> 667</span>
-<span class="normal"> 668</span>
-<span class="normal"> 669</span>
-<span class="normal"> 670</span>
-<span class="normal"> 671</span>
-<span class="normal"> 672</span>
-<span class="normal"> 673</span>
-<span class="normal"> 674</span>
-<span class="normal"> 675</span>
-<span class="normal"> 676</span>
-<span class="normal"> 677</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 677</span>
 <span class="normal"> 678</span>
 <span class="normal"> 679</span>
 <span class="normal"> 680</span>
@@ -106346,7 +106470,30 @@ without a seed. Recorded in the balance metadata.</p>
 <span class="normal">1095</span>
 <span class="normal">1096</span>
 <span class="normal">1097</span>
-<span class="normal">1098</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_classifier</span><span class="p">(</span>
+<span class="normal">1098</span>
+<span class="normal">1099</span>
+<span class="normal">1100</span>
+<span class="normal">1101</span>
+<span class="normal">1102</span>
+<span class="normal">1103</span>
+<span class="normal">1104</span>
+<span class="normal">1105</span>
+<span class="normal">1106</span>
+<span class="normal">1107</span>
+<span class="normal">1108</span>
+<span class="normal">1109</span>
+<span class="normal">1110</span>
+<span class="normal">1111</span>
+<span class="normal">1112</span>
+<span class="normal">1113</span>
+<span class="normal">1114</span>
+<span class="normal">1115</span>
+<span class="normal">1116</span>
+<span class="normal">1117</span>
+<span class="normal">1118</span>
+<span class="normal">1119</span>
+<span class="normal">1120</span>
+<span class="normal">1121</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_classifier</span><span class="p">(</span>
     <span class="n">train_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">valid_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
@@ -106432,9 +106579,11 @@ without a seed. Recorded in the balance metadata.</p>
 <span class="sd">        on validation (so validation is no longer an honest holdout for</span>
 <span class="sd">        calibration).</span>
 <span class="sd">    random_state : int, optional</span>
-<span class="sd">        Seed for the local generator that undersamples the majority class</span>
-<span class="sd">        when `use_balanced_training` is True, by default 42. None draws</span>
-<span class="sd">        without a seed. Recorded in the balance metadata.</span>
+<span class="sd">        Seed for snapshot selection (via ``prepare_patient_snapshots``),</span>
+<span class="sd">        stratified k-fold cross-validation, and the local generator that</span>
+<span class="sd">        undersamples the majority class when ``use_balanced_training`` is</span>
+<span class="sd">        True, by default 42. None draws without a seed. Recorded in the</span>
+<span class="sd">        balance metadata.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -106498,6 +106647,7 @@ without a seed. Recorded in the balance metadata.</p>
         <span class="n">visit_col</span><span class="o">=</span><span class="n">visit_col</span><span class="p">,</span>
         <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="n">single_snapshot_per_visit_train</span><span class="p">,</span>
         <span class="n">label_col</span><span class="o">=</span><span class="n">label_col</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">X_valid</span><span class="p">,</span> <span class="n">y_valid</span> <span class="o">=</span> <span class="n">prepare_patient_snapshots</span><span class="p">(</span>
         <span class="n">valid_visits</span><span class="p">,</span>
@@ -106506,6 +106656,7 @@ without a seed. Recorded in the balance metadata.</p>
         <span class="n">visit_col</span><span class="o">=</span><span class="n">visit_col</span><span class="p">,</span>
         <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="n">single_snapshot_per_visit_valid</span><span class="p">,</span>
         <span class="n">label_col</span><span class="o">=</span><span class="n">label_col</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="c1"># Only prepare test data if evaluation is requested</span>
@@ -106517,6 +106668,7 @@ without a seed. Recorded in the balance metadata.</p>
             <span class="n">visit_col</span><span class="o">=</span><span class="n">visit_col</span><span class="p">,</span>
             <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="n">single_snapshot_per_visit_test</span><span class="p">,</span>
             <span class="n">label_col</span><span class="o">=</span><span class="n">label_col</span><span class="p">,</span>
+            <span class="n">seed</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
@@ -106549,6 +106701,7 @@ without a seed. Recorded in the balance metadata.</p>
                 <span class="n">visit_col</span><span class="o">=</span><span class="n">visit_col</span><span class="p">,</span>
                 <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="n">single_snapshot_per_visit_calibration</span><span class="p">,</span>
                 <span class="n">label_col</span><span class="o">=</span><span class="n">label_col</span><span class="p">,</span>
+                <span class="n">seed</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">elif</span> <span class="n">single_snapshot_per_visit_calibration</span> <span class="o">==</span> <span class="n">single_snapshot_per_visit_valid</span><span class="p">:</span>
             <span class="n">X_calibration</span><span class="p">,</span> <span class="n">y_calibration</span> <span class="o">=</span> <span class="n">X_valid</span><span class="p">,</span> <span class="n">y_valid</span>
@@ -106560,6 +106713,7 @@ without a seed. Recorded in the balance metadata.</p>
                 <span class="n">visit_col</span><span class="o">=</span><span class="n">visit_col</span><span class="p">,</span>
                 <span class="n">single_snapshot_per_visit</span><span class="o">=</span><span class="n">single_snapshot_per_visit_calibration</span><span class="p">,</span>
                 <span class="n">label_col</span><span class="o">=</span><span class="n">label_col</span><span class="p">,</span>
+                <span class="n">seed</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">X_calibration</span><span class="p">,</span> <span class="n">y_calibration</span> <span class="o">=</span> <span class="n">X_valid</span><span class="p">,</span> <span class="n">y_valid</span>
@@ -106631,8 +106785,8 @@ without a seed. Recorded in the balance metadata.</p>
             <span class="p">]</span>
         <span class="p">)</span>
 
-        <span class="n">cv_results</span> <span class="o">=</span> <span class="n">chronological_cross_validation</span><span class="p">(</span>
-            <span class="n">pipeline</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span>
+        <span class="n">cv_results</span> <span class="o">=</span> <span class="n">cross_validate</span><span class="p">(</span>
+            <span class="n">pipeline</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">random_state</span>
         <span class="p">)</span>
         <span class="c1"># Store trial results</span>
         <span class="n">trials_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
@@ -106647,42 +106801,47 @@ without a seed. Recorded in the balance metadata.</p>
             <span class="n">best_cv_results</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cv_results</span><span class="p">)</span>
             <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">pipeline</span>
 
-            <span class="c1"># Get feature metadata if available</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">feature_metadata</span> <span class="o">=</span> <span class="n">get_feature_metadata</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span>
-                <span class="n">has_feature_importance</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">):</span>
-                <span class="n">feature_metadata</span> <span class="o">=</span> <span class="p">{</span>
-                    <span class="s2">"feature_names"</span><span class="p">:</span> <span class="n">column_transformer</span><span class="o">.</span><span class="n">get_feature_names_out</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-                    <span class="s2">"feature_importances"</span><span class="p">:</span> <span class="p">[],</span>
-                <span class="p">}</span>
-                <span class="n">has_feature_importance</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># Refit the best pipeline on the full (balanced) training set.</span>
+    <span class="c1"># CV only fits on fold subsets; the returned model must see all rows.</span>
+    <span class="k">if</span> <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
 
-            <span class="c1"># Update training results</span>
-            <span class="n">best_training</span><span class="o">.</span><span class="n">training_info</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">"cv_trials"</span><span class="p">:</span> <span class="n">trials_list</span><span class="p">,</span>
-                <span class="s2">"features"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"names"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_names"</span><span class="p">],</span>
-                    <span class="s2">"importances"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_importances"</span><span class="p">],</span>
-                    <span class="s2">"has_importance_values"</span><span class="p">:</span> <span class="n">has_feature_importance</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"dataset_info"</span><span class="p">:</span> <span class="n">dataset_metadata</span><span class="p">,</span>
-                <span class="s2">"dataset_preparation"</span><span class="p">:</span> <span class="n">snapshot_metadata</span><span class="p">,</span>
+        <span class="c1"># Get feature metadata after the full refit</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">feature_metadata</span> <span class="o">=</span> <span class="n">get_feature_metadata</span><span class="p">(</span><span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span><span class="p">)</span>
+            <span class="n">has_feature_importance</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">):</span>
+            <span class="n">ct</span> <span class="o">=</span> <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span><span class="o">.</span><span class="n">named_steps</span><span class="p">[</span><span class="s2">"feature_transformer"</span><span class="p">]</span>
+            <span class="n">feature_metadata</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"feature_names"</span><span class="p">:</span> <span class="n">ct</span><span class="o">.</span><span class="n">get_feature_names_out</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
+                <span class="s2">"feature_importances"</span><span class="p">:</span> <span class="p">[],</span>
             <span class="p">}</span>
+            <span class="n">has_feature_importance</span> <span class="o">=</span> <span class="kc">False</span>
 
-            <span class="k">if</span> <span class="n">calibrate_probabilities</span><span class="p">:</span>
-                <span class="n">best_training</span><span class="o">.</span><span class="n">calibration_info</span> <span class="o">=</span> <span class="p">{</span>
-                    <span class="s2">"method"</span><span class="p">:</span> <span class="n">calibration_method</span><span class="p">,</span>
-                    <span class="s2">"source"</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"calibration"</span>
-                        <span class="k">if</span> <span class="n">calibration_visits</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                        <span class="k">else</span> <span class="s2">"validation"</span><span class="p">,</span>
-                        <span class="s2">"single_snapshot_per_visit"</span><span class="p">:</span> <span class="n">single_snapshot_per_visit_calibration</span><span class="p">,</span>
-                        <span class="s2">"deployment_like_validation"</span><span class="p">:</span> <span class="n">calibrate_on_deployment_like_validation</span><span class="p">,</span>
-                        <span class="s2">"n_samples"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_calibration</span><span class="p">),</span>
-                        <span class="s2">"positive_rate"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">y_calibration</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-                    <span class="p">},</span>
-                <span class="p">}</span>
+        <span class="n">best_training</span><span class="o">.</span><span class="n">training_info</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"cv_trials"</span><span class="p">:</span> <span class="n">trials_list</span><span class="p">,</span>
+            <span class="s2">"features"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"names"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_names"</span><span class="p">],</span>
+                <span class="s2">"importances"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_importances"</span><span class="p">],</span>
+                <span class="s2">"has_importance_values"</span><span class="p">:</span> <span class="n">has_feature_importance</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"dataset_info"</span><span class="p">:</span> <span class="n">dataset_metadata</span><span class="p">,</span>
+            <span class="s2">"dataset_preparation"</span><span class="p">:</span> <span class="n">snapshot_metadata</span><span class="p">,</span>
+        <span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">calibrate_probabilities</span><span class="p">:</span>
+            <span class="n">best_training</span><span class="o">.</span><span class="n">calibration_info</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"method"</span><span class="p">:</span> <span class="n">calibration_method</span><span class="p">,</span>
+                <span class="s2">"source"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"calibration"</span>
+                    <span class="k">if</span> <span class="n">calibration_visits</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="s2">"validation"</span><span class="p">,</span>
+                    <span class="s2">"single_snapshot_per_visit"</span><span class="p">:</span> <span class="n">single_snapshot_per_visit_calibration</span><span class="p">,</span>
+                    <span class="s2">"deployment_like_validation"</span><span class="p">:</span> <span class="n">calibrate_on_deployment_like_validation</span><span class="p">,</span>
+                    <span class="s2">"n_samples"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_calibration</span><span class="p">),</span>
+                    <span class="s2">"positive_rate"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">y_calibration</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
+                <span class="p">},</span>
+            <span class="p">}</span>
 
     <span class="c1"># Apply probability calibration to the best model if requested</span>
     <span class="k">if</span> <span class="n">calibrate_probabilities</span> <span class="ow">and</span> <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -107175,8 +107334,8 @@ validation for every prediction time (see <code>train_classifier</code>).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Seed for the undersampling draw, passed to <code>train_classifier</code> for
-every prediction time, by default 42.</p>
+                <p>Seed for snapshot selection and the undersampling draw, passed to
+<code>train_classifier</code> for every prediction time, by default 42.</p>
               </div>
             </td>
             <td>
@@ -107217,30 +107376,7 @@ every prediction time, by default 42.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1101</span>
-<span class="normal">1102</span>
-<span class="normal">1103</span>
-<span class="normal">1104</span>
-<span class="normal">1105</span>
-<span class="normal">1106</span>
-<span class="normal">1107</span>
-<span class="normal">1108</span>
-<span class="normal">1109</span>
-<span class="normal">1110</span>
-<span class="normal">1111</span>
-<span class="normal">1112</span>
-<span class="normal">1113</span>
-<span class="normal">1114</span>
-<span class="normal">1115</span>
-<span class="normal">1116</span>
-<span class="normal">1117</span>
-<span class="normal">1118</span>
-<span class="normal">1119</span>
-<span class="normal">1120</span>
-<span class="normal">1121</span>
-<span class="normal">1122</span>
-<span class="normal">1123</span>
-<span class="normal">1124</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1124</span>
 <span class="normal">1125</span>
 <span class="normal">1126</span>
 <span class="normal">1127</span>
@@ -107340,7 +107476,30 @@ every prediction time, by default 42.</p>
 <span class="normal">1221</span>
 <span class="normal">1222</span>
 <span class="normal">1223</span>
-<span class="normal">1224</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_multiple_classifiers</span><span class="p">(</span>
+<span class="normal">1224</span>
+<span class="normal">1225</span>
+<span class="normal">1226</span>
+<span class="normal">1227</span>
+<span class="normal">1228</span>
+<span class="normal">1229</span>
+<span class="normal">1230</span>
+<span class="normal">1231</span>
+<span class="normal">1232</span>
+<span class="normal">1233</span>
+<span class="normal">1234</span>
+<span class="normal">1235</span>
+<span class="normal">1236</span>
+<span class="normal">1237</span>
+<span class="normal">1238</span>
+<span class="normal">1239</span>
+<span class="normal">1240</span>
+<span class="normal">1241</span>
+<span class="normal">1242</span>
+<span class="normal">1243</span>
+<span class="normal">1244</span>
+<span class="normal">1245</span>
+<span class="normal">1246</span>
+<span class="normal">1247</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_multiple_classifiers</span><span class="p">(</span>
     <span class="n">train_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">valid_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">grid</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Any</span><span class="p">]],</span>
@@ -107418,8 +107577,8 @@ every prediction time, by default 42.</p>
 <span class="sd">        provided, probability calibration is fitted on this frame instead of</span>
 <span class="sd">        validation for every prediction time (see `train_classifier`).</span>
 <span class="sd">    random_state : int, optional</span>
-<span class="sd">        Seed for the undersampling draw, passed to `train_classifier` for</span>
-<span class="sd">        every prediction time, by default 42.</span>
+<span class="sd">        Seed for snapshot selection and the undersampling draw, passed to</span>
+<span class="sd">        ``train_classifier`` for every prediction time, by default 42.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -111729,9 +111888,7 @@ are either:
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/sequence_predictor.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">22</span>
-<span class="normal">23</span>
-<span class="normal">24</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">24</span>
 <span class="normal">25</span>
 <span class="normal">26</span>
 <span class="normal">27</span>
@@ -111781,7 +111938,9 @@ are either:
 <span class="normal">71</span>
 <span class="normal">72</span>
 <span class="normal">73</span>
-<span class="normal">74</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_default_visits</span><span class="p">(</span>
+<span class="normal">74</span>
+<span class="normal">75</span>
+<span class="normal">76</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_default_visits</span><span class="p">(</span>
     <span class="n">admitted</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">specialty_col</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"specialty"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
@@ -111844,7 +112003,7 @@ are either:
 
 
 <h4 id="patientflow.train.sequence_predictor.train_sequence_predictor" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">train_sequence_predictor</span><span class="p">(</span><span class="n">train_visits</span><span class="p">,</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">,</span> <span class="n">input_var</span><span class="p">,</span> <span class="n">grouping_var</span><span class="p">,</span> <span class="n">outcome_var</span><span class="p">,</span> <span class="n">specialty_col</span><span class="o">=</span><span class="s1">'specialty'</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">train_sequence_predictor</span><span class="p">(</span><span class="n">train_visits</span><span class="p">,</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">,</span> <span class="n">input_var</span><span class="p">,</span> <span class="n">grouping_var</span><span class="p">,</span> <span class="n">outcome_var</span><span class="p">,</span> <span class="n">specialty_col</span><span class="o">=</span><span class="s1">'specialty'</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span></code>
 
 </h4>
 
@@ -111978,6 +112137,24 @@ with a missing specialty and to exclude the special (paediatric) category.</p>
                   <code>&#39;specialty&#39;</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>seed</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seed for snapshot selection via <code>select_one_snapshot_per_visit</code>,
+by default 42. Ignored when <code>train_visits</code> already has a
+<code>random_number</code> column.</p>
+              </div>
+            </td>
+            <td>
+                  <code>42</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -112007,9 +112184,7 @@ with a missing specialty and to exclude the special (paediatric) category.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/sequence_predictor.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 77</span>
-<span class="normal"> 78</span>
-<span class="normal"> 79</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 79</span>
 <span class="normal"> 80</span>
 <span class="normal"> 81</span>
 <span class="normal"> 82</span>
@@ -112062,7 +112237,14 @@ with a missing specialty and to exclude the special (paediatric) category.</p>
 <span class="normal">129</span>
 <span class="normal">130</span>
 <span class="normal">131</span>
-<span class="normal">132</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_sequence_predictor</span><span class="p">(</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_sequence_predictor</span><span class="p">(</span>
     <span class="n">train_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">model_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">visit_col</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -112070,6 +112252,7 @@ with a missing specialty and to exclude the special (paediatric) category.</p>
     <span class="n">grouping_var</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">outcome_var</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">specialty_col</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"specialty"</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SequenceToOutcomePredictor</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Train a specialty prediction model.</span>
@@ -112091,13 +112274,17 @@ with a missing specialty and to exclude the special (paediatric) category.</p>
 <span class="sd">    specialty_col : str, default='specialty'</span>
 <span class="sd">        Column naming the patient's specialty / service unit. Used to drop rows</span>
 <span class="sd">        with a missing specialty and to exclude the special (paediatric) category.</span>
+<span class="sd">    seed : int or None, optional</span>
+<span class="sd">        Seed for snapshot selection via ``select_one_snapshot_per_visit``,</span>
+<span class="sd">        by default 42. Ignored when ``train_visits`` already has a</span>
+<span class="sd">        ``random_number`` column.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    SequencePredictor</span>
 <span class="sd">        Trained SequencePredictor model.</span>
 <span class="sd">    """</span>
-    <span class="n">visits_single</span> <span class="o">=</span> <span class="n">select_one_snapshot_per_visit</span><span class="p">(</span><span class="n">train_visits</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">)</span>
+    <span class="n">visits_single</span> <span class="o">=</span> <span class="n">select_one_snapshot_per_visit</span><span class="p">(</span><span class="n">train_visits</span><span class="p">,</span> <span class="n">visit_col</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
     <span class="n">admitted</span> <span class="o">=</span> <span class="n">visits_single</span><span class="p">[</span>
         <span class="p">(</span><span class="n">visits_single</span><span class="o">.</span><span class="n">is_admitted</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="p">(</span><span class="n">visits_single</span><span class="p">[</span><span class="n">specialty_col</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">())</span>
     <span class="p">]</span>
