@@ -5,7 +5,7 @@ from unittest import mock
 
 import pandas as pd
 import numpy as np
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -18,9 +18,11 @@ from patientflow.train.classifiers import (
     FeatureColumnTransformer,
     FeatureKind,
     create_column_transformer,
+    cross_validate,
     get_dataset_metadata,
     infer_feature_kind,
     train_classifier,
+    train_multiple_classifiers,
 )
 from patientflow.train.probability_calibrator import PrefitProbabilityCalibrator
 from patientflow.train.sequence_predictor import train_sequence_predictor
@@ -1160,3 +1162,182 @@ class TestTrainedClassifierArtifacts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGroupedCrossValidation(unittest.TestCase):
+    """CV folds are grouped by visit and the scheme is recorded (#269)."""
+
+    EXCLUDE = ["snapshot_time", "visit_number", "prediction_time"]
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(0)
+        n_visits = 80
+        snapshots_per_visit = 4
+        n = n_visits * snapshots_per_visit
+        # Label is constant within a visit, as snapshots of one visit share
+        # an outcome; index is shuffled so position != visit order.
+        visit_label = rng.choice([0, 1], n_visits, p=[0.6, 0.4])
+        visits = pd.DataFrame(
+            {
+                "visit_number": np.repeat(np.arange(n_visits), snapshots_per_visit),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": np.repeat(visit_label, snapshots_per_visit),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+        visits.index = rng.permutation(np.arange(1000, 1000 + n))
+        cls.visits = visits
+
+    def _train(self, folds_out=None, **kwargs):
+        """Train on all snapshots, recording the folds actually used."""
+        params = dict(
+            train_visits=self.visits,
+            valid_visits=self.visits,
+            prediction_time=(4, 0),
+            exclude_from_training_data=self.EXCLUDE,
+            grid={"max_depth": [2], "n_estimators": [5]},
+            ordinal_mappings={},
+            visit_col="visit_number",
+            calibrate_probabilities=False,
+            single_snapshot_per_visit=False,
+        )
+        params.update(kwargs)
+
+        real_make = classifiers._make_cv_splitter
+
+        def recording_make(*args, **kw):
+            splitter = real_make(*args, **kw)
+            real_split = splitter.split
+
+            def split(X, y, groups=None):
+                args_ = (X, y) if groups is None else (X, y, groups)
+                for train_idx, valid_idx in real_split(*args_):
+                    if folds_out is not None:
+                        folds_out.append(
+                            (X.index[train_idx], X.index[valid_idx], type(splitter))
+                        )
+                    yield train_idx, valid_idx
+
+            splitter.split = split
+            return splitter
+
+        with mock.patch.object(
+            classifiers, "_make_cv_splitter", side_effect=recording_make
+        ):
+            return train_classifier(**params)
+
+    def test_no_visit_in_both_train_and_valid_folds(self):
+        folds = []
+        self._train(folds_out=folds)
+        self.assertEqual(len(folds), 5)
+        for train_index, valid_index, splitter_class in folds:
+            self.assertIs(splitter_class, StratifiedGroupKFold)
+            train_ids = set(self.visits.loc[train_index, "visit_number"])
+            valid_ids = set(self.visits.loc[valid_index, "visit_number"])
+            self.assertFalse(train_ids & valid_ids)
+
+    def test_no_visit_shared_without_balancing(self):
+        folds = []
+        self._train(folds_out=folds, use_balanced_training=False)
+        for train_index, valid_index, _ in folds:
+            train_ids = set(self.visits.loc[train_index, "visit_number"])
+            valid_ids = set(self.visits.loc[valid_index, "visit_number"])
+            self.assertFalse(train_ids & valid_ids)
+
+    def test_visit_col_none_matches_stratified_kfold(self):
+        """Without visit_col, folds are the StratifiedKFold folds as before."""
+        folds = []
+        cv_calls = []
+        real_cv = classifiers.cross_validate
+
+        def recording_cv(pipeline, X, y, **kwargs):
+            cv_calls.append((X, y, kwargs))
+            return real_cv(pipeline, X, y, **kwargs)
+
+        with mock.patch.object(classifiers, "cross_validate", side_effect=recording_cv):
+            model = self._train(folds_out=folds, visit_col=None, random_state=13)
+
+        X, y, kwargs = cv_calls[0]
+        self.assertIsNone(kwargs.get("groups"))
+        expected = list(
+            StratifiedKFold(n_splits=5, shuffle=True, random_state=13).split(X, y)
+        )
+        self.assertEqual(len(folds), len(expected))
+        for (train_index, valid_index, splitter_class), (tr, va) in zip(
+            folds, expected
+        ):
+            self.assertIs(splitter_class, StratifiedKFold)
+            self.assertEqual(list(train_index), list(X.index[tr]))
+            self.assertEqual(list(valid_index), list(X.index[va]))
+
+        # Stored CV scores equal a plain StratifiedKFold run on the same rows.
+        pipeline = model.pipeline
+        direct = real_cv(pipeline, X, y, n_splits=5, random_state=13)
+        stored = model.training_results.training_info["cv_trials"][0].cv_results
+        for key, value in direct.items():
+            self.assertAlmostEqual(stored[key], value)
+
+    def test_cv_scheme_recorded_grouped(self):
+        model = self._train(n_splits=3, random_state=11)
+        cv = model.training_results.training_info["cv"]
+        self.assertEqual(
+            cv,
+            {
+                "splitter": "StratifiedGroupKFold",
+                "n_splits": 3,
+                "shuffle": True,
+                "group_col": "visit_number",
+                "random_state": 11,
+            },
+        )
+
+    def test_cv_scheme_recorded_ungrouped(self):
+        model = self._train(visit_col=None, random_state=5)
+        cv = model.training_results.training_info["cv"]
+        self.assertEqual(cv["splitter"], "StratifiedKFold")
+        self.assertIsNone(cv["group_col"])
+        self.assertEqual(cv["n_splits"], 5)
+        self.assertEqual(cv["random_state"], 5)
+
+    def test_n_splits_used(self):
+        folds = []
+        self._train(folds_out=folds, n_splits=3)
+        self.assertEqual(len(folds), 3)
+
+    def test_train_multiple_classifiers_passes_n_splits(self):
+        models = train_multiple_classifiers(
+            train_visits=self.visits,
+            valid_visits=self.visits,
+            grid={"max_depth": [2], "n_estimators": [5]},
+            exclude_from_training_data=self.EXCLUDE,
+            ordinal_mappings={},
+            prediction_times=[(4, 0)],
+            visit_col="visit_number",
+            calibrate_probabilities=False,
+            single_snapshot_per_visit=False,
+            verbose=False,
+            n_splits=4,
+        )
+        (model,) = models.values()
+        cv = model.training_results.training_info["cv"]
+        self.assertEqual(cv["n_splits"], 4)
+        self.assertEqual(cv["group_col"], "visit_number")
+
+    def test_non_unique_index_raises(self):
+        visits = self.visits.copy()
+        visits.index = [0] * len(visits)
+        with self.assertRaisesRegex(ValueError, "unique index"):
+            self._train(train_visits=visits)
+
+    def test_missing_visit_col_raises(self):
+        with self.assertRaisesRegex(ValueError, "not a column of train_visits"):
+            self._train(train_visits=self.visits.drop(columns="visit_number"))
+
+    def test_cross_validate_groups_length_mismatch_raises(self):
+        X = self.visits[["age"]]
+        y = self.visits["is_admitted"]
+        pipeline = Pipeline([("classifier", XGBClassifier(n_estimators=2))])
+        with self.assertRaisesRegex(ValueError, "align row for row"):
+            cross_validate(pipeline, X, y, groups=np.arange(len(X) - 1))

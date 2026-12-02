@@ -45,7 +45,11 @@ import pandas as pd
 
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import roc_auc_score, log_loss, average_precision_score
-from sklearn.model_selection import StratifiedKFold, ParameterGrid
+from sklearn.model_selection import (
+    ParameterGrid,
+    StratifiedGroupKFold,
+    StratifiedKFold,
+)
 from sklearn.preprocessing import (
     FunctionTransformer,
     OneHotEncoder,
@@ -337,14 +341,80 @@ def evaluate_predictions(
     )
 
 
+def _make_cv_splitter(
+    n_splits: int = 5,
+    random_state: Optional[int] = 42,
+    grouped: bool = False,
+) -> Union[StratifiedKFold, StratifiedGroupKFold]:
+    """Return the fold splitter used by `cross_validate`.
+
+    Parameters
+    ----------
+    n_splits : int, optional
+        Number of folds, by default 5.
+    random_state : int or None, optional
+        Seed for the fold split, by default 42.
+    grouped : bool, optional
+        If True, return a ``StratifiedGroupKFold``; otherwise a
+        ``StratifiedKFold``. By default False.
+
+    Returns
+    -------
+    StratifiedKFold or StratifiedGroupKFold
+        Splitter with ``shuffle=True``.
+    """
+    splitter_class = StratifiedGroupKFold if grouped else StratifiedKFold
+    return splitter_class(n_splits=n_splits, shuffle=True, random_state=random_state)
+
+
+def _describe_cv_scheme(
+    n_splits: int = 5,
+    random_state: Optional[int] = 42,
+    group_col: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Describe the cross-validation scheme for storage with a trained model.
+
+    Parameters
+    ----------
+    n_splits : int, optional
+        Number of folds, by default 5.
+    random_state : int or None, optional
+        Seed for the fold split, by default 42.
+    group_col : str, optional
+        Column whose values grouped the folds, or None if folds were not
+        grouped. By default None.
+
+    Returns
+    -------
+    Dict[str, Any]
+        Keys ``splitter`` (class name), ``n_splits``, ``shuffle``,
+        ``group_col`` and ``random_state``.
+    """
+    splitter = _make_cv_splitter(
+        n_splits=n_splits, random_state=random_state, grouped=group_col is not None
+    )
+    return {
+        "splitter": type(splitter).__name__,
+        "n_splits": n_splits,
+        "shuffle": True,
+        "group_col": group_col,
+        "random_state": random_state,
+    }
+
+
 def cross_validate(
     pipeline: Pipeline,
     X: DataFrame,
     y: Series,
     n_splits: int = 5,
     random_state: Optional[int] = 42,
+    groups: Optional[npt.ArrayLike] = None,
 ) -> Dict[str, float]:
     """Perform stratified k-fold cross-validation with multiple metrics.
+
+    When ``groups`` is given, folds are made with ``StratifiedGroupKFold`` so
+    that all rows sharing a group (for example, the snapshots of one visit)
+    fall in the same fold. Otherwise ``StratifiedKFold`` is used.
 
     Parameters
     ----------
@@ -358,6 +428,10 @@ def cross_validate(
         Number of folds, by default 5.
     random_state : int or None, optional
         Seed for the fold split, by default 42.
+    groups : array-like, optional
+        Group label for each row of ``X``, in the same order. Rows with the
+        same label are never split between training and validation folds.
+        By default None (no grouping).
 
     Returns
     -------
@@ -365,12 +439,24 @@ def cross_validate(
         Dictionary containing training and validation metrics averaged
         across folds.
     """
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    splitter = _make_cv_splitter(
+        n_splits=n_splits, random_state=random_state, grouped=groups is not None
+    )
+    if groups is not None:
+        groups = np.asarray(groups)
+        if len(groups) != len(X):
+            raise ValueError(
+                f"groups has {len(groups)} entries but X has {len(X)} rows; "
+                "they must align row for row"
+            )
+        splits = splitter.split(X, y, groups)
+    else:
+        splits = splitter.split(X, y)
 
     train_metrics: List[FoldResults] = []
     valid_metrics: List[FoldResults] = []
 
-    for train_idx, valid_idx in skf.split(X, y):
+    for train_idx, valid_idx in splits:
         X_train, X_valid = X.iloc[train_idx], X.iloc[valid_idx]
         y_train, y_valid = y.iloc[train_idx], y.iloc[valid_idx]
 
@@ -697,6 +783,7 @@ def train_classifier(
     evaluate_on_test: bool = False,
     calibration_visits: Optional[DataFrame] = None,
     random_state: Optional[int] = 42,
+    n_splits: int = 5,
 ) -> TrainedClassifier:
     """
     Train a single model including data preparation and balancing.
@@ -719,6 +806,10 @@ def train_classifier(
         Test visits dataset. Required only when evaluate_on_test=True.
     visit_col : str, optional
         Name of the visit column. Required if single_snapshot_per_visit is True.
+        When given, cross-validation folds are grouped by visit
+        (``StratifiedGroupKFold``), so snapshots of one visit never appear in
+        both the training and validation rows of a fold. When None, folds are
+        ungrouped (``StratifiedKFold``).
     model_class : Type, optional
         The classifier class to use. Must be sklearn-compatible with fit() and predict_proba().
         Defaults to XGBClassifier.
@@ -764,12 +855,20 @@ def train_classifier(
         stratified k-fold cross-validation, and the local generator that
         undersamples the majority class when ``use_balanced_training`` is
         True, by default 42. None draws without a seed. Recorded in the
-        balance metadata.
+        balance metadata and in ``training_info["cv"]``.
+    n_splits : int, optional
+        Number of cross-validation folds used to select hyperparameters, by
+        default 5. With grouped folds there must be at least this many
+        visits in the training data.
 
     Returns
     -------
     TrainedClassifier
-        Trained model, including metrics, and feature information
+        Trained model, including metrics, and feature information. The
+        cross-validation scheme is recorded in
+        ``training_results.training_info["cv"]``, with keys ``splitter``
+        (class name), ``n_splits``, ``shuffle``, ``group_col`` and
+        ``random_state``.
 
     """
     single_snapshot_per_visit_train = (
@@ -800,6 +899,16 @@ def train_classifier(
 
     if evaluate_on_test and test_visits is None:
         raise ValueError("test_visits must be provided when evaluate_on_test=True")
+
+    if visit_col is not None:
+        # CV folds are grouped by visit, looked up by index after balancing.
+        if visit_col not in train_visits.columns:
+            raise ValueError(f"visit_col '{visit_col}' is not a column of train_visits")
+        if not train_visits.index.is_unique:
+            raise ValueError(
+                "train_visits must have a unique index when visit_col is given, "
+                "so that cross-validation folds can be grouped by visit"
+            )
 
     # All datasets used here must include a `prediction_time` column, as it is
     # required by prepare_patient_snapshots for time-of-day filtering.
@@ -948,6 +1057,16 @@ def train_classifier(
         calibrated_pipeline=None,
     )
 
+    # Group CV folds by visit so snapshots of one visit stay in one fold (#269).
+    cv_groups = (
+        train_visits.loc[X_train.index, visit_col].to_numpy()
+        if visit_col is not None
+        else None
+    )
+    cv_scheme = _describe_cv_scheme(
+        n_splits=n_splits, random_state=random_state, group_col=visit_col
+    )
+
     trials_list: List[HyperParameterTrial] = []
     best_logloss = float("inf")
     best_cv_results: Optional[Dict[str, float]] = None
@@ -967,7 +1086,12 @@ def train_classifier(
         )
 
         cv_results = cross_validate(
-            pipeline, X_train, y_train, n_splits=5, random_state=random_state
+            pipeline,
+            X_train,
+            y_train,
+            n_splits=n_splits,
+            random_state=random_state,
+            groups=cv_groups,
         )
         # Store trial results
         trials_list.append(
@@ -1001,6 +1125,7 @@ def train_classifier(
 
         best_training.training_info = {
             "cv_trials": trials_list,
+            "cv": cv_scheme,
             "features": {
                 "names": feature_metadata["feature_names"],
                 "importances": feature_metadata["feature_importances"],
@@ -1145,6 +1270,7 @@ def train_multiple_classifiers(
     verbose: bool = True,
     calibration_visits: Optional[DataFrame] = None,
     random_state: Optional[int] = 42,
+    n_splits: int = 5,
 ) -> Dict[str, TrainedClassifier]:
     """Train admission prediction models for multiple prediction times.
 
@@ -1201,6 +1327,9 @@ def train_multiple_classifiers(
     random_state : int, optional
         Seed for snapshot selection and the undersampling draw, passed to
         ``train_classifier`` for every prediction time, by default 42.
+    n_splits : int, optional
+        Number of cross-validation folds, passed to ``train_classifier``, by
+        default 5. Folds are grouped by ``visit_col``.
 
     Returns
     -------
@@ -1240,6 +1369,7 @@ def train_multiple_classifiers(
             evaluate_on_test=evaluate_on_test,
             calibration_visits=calibration_visits,
             random_state=random_state,
+            n_splits=n_splits,
         )
 
         trained_models[model_key] = best_model
