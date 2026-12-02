@@ -11,7 +11,7 @@ Functions
 git select_one_snapshot_per_visit(df, visit_col, seed=42)
     Selects one snapshot per visit based on a random number and returns the filtered DataFrame.
 
-prepare_patient_snapshots(df, prediction_time, exclude_columns, single_snapshot_per_visit=True)
+prepare_patient_snapshots(df, prediction_time, exclude_columns, single_snapshot_per_visit=True, seed=42)
     Filters the DataFrame by prediction time and optionally selects one snapshot per visit.
 
 prepare_group_snapshot_dict(df, start_dt=None, end_dt=None)
@@ -687,6 +687,7 @@ def prepare_patient_snapshots(
     single_snapshot_per_visit=True,
     visit_col=None,
     label_col="is_admitted",
+    seed: Optional[int] = 42,
 ) -> Tuple[pd.DataFrame, pd.Series]:
     """Prepare patient snapshots for model training or prediction.
 
@@ -704,6 +705,10 @@ def prepare_patient_snapshots(
         Name of the column containing visit identifiers, required if single_snapshot_per_visit is True
     label_col : str, optional
         Name of the column containing the target labels, by default "is_admitted"
+    seed : int or None, optional
+        Seed for snapshot selection via ``select_one_snapshot_per_visit``,
+        by default 42. Ignored when ``single_snapshot_per_visit`` is False
+        or when ``df`` already has a ``random_number`` column.
 
     Returns
     -------
@@ -746,7 +751,7 @@ def prepare_patient_snapshots(
 
     if single_snapshot_per_visit:
         # Select one row for each visit
-        df_single = select_one_snapshot_per_visit(df_tod, visit_col)
+        df_single = select_one_snapshot_per_visit(df_tod, visit_col, seed=seed)
         # Create label array with the same index
         y = df_single.pop(label_col).astype(int)
         # Drop specified columns and ensure we do not reset the index.

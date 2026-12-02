@@ -11,7 +11,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from xgboost import XGBClassifier
 
 from patientflow.predict.emergency_demand import dataframe_for_classifier_predict_proba
-from patientflow.prepare import select_one_snapshot_per_visit
+from patientflow.prepare import prepare_patient_snapshots, select_one_snapshot_per_visit
 from patientflow.train import classifiers
 from patientflow.train.classifiers import (
     FeatureColumnTransformer,
@@ -22,6 +22,7 @@ from patientflow.train.classifiers import (
     train_classifier,
 )
 from patientflow.train.probability_calibrator import PrefitProbabilityCalibrator
+from patientflow.train.sequence_predictor import train_sequence_predictor
 from patientflow.model_artifacts import (
     ServiceModels,
     TrainedClassifier,
@@ -739,6 +740,193 @@ class TestSelectOneSnapshotPerVisit(unittest.TestCase):
         selected = select_one_snapshot_per_visit(df, "visit_number")
         self.assertEqual(selected["value"].tolist(), [1, 2, 5])
         self.assertNotIn("random_number", selected.columns)
+
+
+class TestPreparePatientSnapshotsSeed(unittest.TestCase):
+    @staticmethod
+    def make_visits(n_visits=40, snapshots_per_visit=4):
+        n = n_visits * snapshots_per_visit
+        return pd.DataFrame(
+            {
+                "visit_number": np.repeat(np.arange(n_visits), snapshots_per_visit),
+                "age": np.arange(n),
+                "is_admitted": [0, 1] * (n // 2),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def test_same_seed_same_selection(self):
+        df = self.make_visits()
+        X1, y1 = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        np.random.seed(999)
+        X2, y2 = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        pd.testing.assert_frame_equal(X1, X2)
+        pd.testing.assert_series_equal(y1, y2)
+
+    def test_different_seed_different_selection(self):
+        df = self.make_visits()
+        X1, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        X2, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=8)
+        self.assertNotEqual(list(X1.index), list(X2.index))
+
+    def test_existing_random_number_overrides_seed(self):
+        df = self.make_visits(n_visits=3, snapshots_per_visit=2)
+        df["random_number"] = [0.1, 0.9, 0.8, 0.2, 0.3, 0.7]
+        X, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=0)
+        # Same selection as select_one_snapshot_per_visit with that column
+        self.assertEqual(list(X["age"]), [1, 2, 5])
+
+    def test_global_state_unchanged(self):
+        df = self.make_visits()
+        assert_global_state_unchanged(
+            self,
+            lambda: prepare_patient_snapshots(
+                df, (4, 0), visit_col="visit_number", seed=7
+            ),
+        )
+
+
+class TestTrainClassifierSnapshotSeed(unittest.TestCase):
+    """random_state must reach snapshot selection, not only undersampling (#263)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(0)
+        n_visits = 80
+        snapshots_per_visit = 4
+        n = n_visits * snapshots_per_visit
+        cls.visits = pd.DataFrame(
+            {
+                "visit_number": np.repeat(np.arange(n_visits), snapshots_per_visit),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": rng.choice([0, 1], n, p=[0.6, 0.4]),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def selected_train_index(self, random_state):
+        """Train without balancing; CV sees the selected snapshot indices."""
+        with mock.patch.object(
+            classifiers,
+            "chronological_cross_validation",
+            wraps=classifiers.chronological_cross_validation,
+        ) as cv:
+            train_classifier(
+                train_visits=self.visits,
+                valid_visits=self.visits,
+                prediction_time=(4, 0),
+                exclude_from_training_data=[
+                    "snapshot_time",
+                    "visit_number",
+                    "prediction_time",
+                ],
+                grid={"max_depth": [2], "n_estimators": [5]},
+                ordinal_mappings={},
+                visit_col="visit_number",
+                use_balanced_training=False,
+                calibrate_probabilities=False,
+                single_snapshot_per_visit_train=True,
+                single_snapshot_per_visit_valid=True,
+                random_state=random_state,
+            )
+        return list(cv.call_args.args[1].index)
+
+    def test_same_random_state_same_selected_snapshots(self):
+        first = self.selected_train_index(7)
+        second = self.selected_train_index(7)
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), self.visits["visit_number"].nunique())
+
+    def test_different_random_state_different_selected_snapshots(self):
+        first = self.selected_train_index(7)
+        second = self.selected_train_index(8)
+        self.assertNotEqual(first, second)
+
+    def test_default_seed_matches_explicit_42(self):
+        with mock.patch.object(
+            classifiers,
+            "chronological_cross_validation",
+            wraps=classifiers.chronological_cross_validation,
+        ) as cv:
+            train_classifier(
+                train_visits=self.visits,
+                valid_visits=self.visits,
+                prediction_time=(4, 0),
+                exclude_from_training_data=[
+                    "snapshot_time",
+                    "visit_number",
+                    "prediction_time",
+                ],
+                grid={"max_depth": [2], "n_estimators": [5]},
+                ordinal_mappings={},
+                visit_col="visit_number",
+                use_balanced_training=False,
+                calibrate_probabilities=False,
+            )
+            implicit = list(cv.call_args.args[1].index)
+        explicit = self.selected_train_index(42)
+        self.assertEqual(implicit, explicit)
+
+
+class TestTrainSequencePredictorSeed(unittest.TestCase):
+    @staticmethod
+    def make_visits(n_visits=30, snapshots_per_visit=3):
+        n = n_visits * snapshots_per_visit
+        visit_ids = np.repeat(np.arange(n_visits), snapshots_per_visit)
+        return pd.DataFrame(
+            {
+                "visit_number": visit_ids,
+                "is_admitted": True,
+                "specialty": ["medical"] * n,
+                "input_var": [("acute",)] * n,
+                "grouping_var": [("acute", "medical")] * n,
+                "outcome_var": ["medical"] * n,
+                "age_on_arrival": [40] * n,
+                "snapshot_date": pd.date_range("2023-01-01", periods=n, freq="h"),
+            }
+        )
+
+    def test_same_seed_reproducible_and_passed_through(self):
+        visits = self.make_visits()
+        selected = []
+
+        def capture(*args, **kwargs):
+            result = select_one_snapshot_per_visit(*args, **kwargs)
+            selected.append(list(result.index))
+            return result
+
+        with mock.patch(
+            "patientflow.train.sequence_predictor.select_one_snapshot_per_visit",
+            side_effect=capture,
+        ) as select:
+            for _ in range(2):
+                train_sequence_predictor(
+                    visits,
+                    model_name="spec",
+                    visit_col="visit_number",
+                    input_var="input_var",
+                    grouping_var="grouping_var",
+                    outcome_var="outcome_var",
+                    seed=7,
+                )
+        self.assertEqual(selected[0], selected[1])
+        self.assertEqual(select.call_args.kwargs.get("seed"), 7)
+
+    def test_global_state_unchanged(self):
+        visits = self.make_visits()
+        assert_global_state_unchanged(
+            self,
+            lambda: train_sequence_predictor(
+                visits,
+                model_name="spec",
+                visit_col="visit_number",
+                input_var="input_var",
+                grouping_var="grouping_var",
+                outcome_var="outcome_var",
+                seed=7,
+            ),
+        )
 
 
 class TestUndersamplingRandomState(unittest.TestCase):

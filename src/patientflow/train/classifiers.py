@@ -749,8 +749,9 @@ def train_classifier(
         on validation (so validation is no longer an honest holdout for
         calibration).
     random_state : int, optional
-        Seed for the local generator that undersamples the majority class
-        when `use_balanced_training` is True, by default 42. None draws
+        Seed for snapshot selection (via ``prepare_patient_snapshots``) and
+        for the local generator that undersamples the majority class when
+        ``use_balanced_training`` is True, by default 42. None draws
         without a seed. Recorded in the balance metadata.
 
     Returns
@@ -815,6 +816,7 @@ def train_classifier(
         visit_col=visit_col,
         single_snapshot_per_visit=single_snapshot_per_visit_train,
         label_col=label_col,
+        seed=random_state,
     )
     X_valid, y_valid = prepare_patient_snapshots(
         valid_visits,
@@ -823,6 +825,7 @@ def train_classifier(
         visit_col=visit_col,
         single_snapshot_per_visit=single_snapshot_per_visit_valid,
         label_col=label_col,
+        seed=random_state,
     )
 
     # Only prepare test data if evaluation is requested
@@ -834,6 +837,7 @@ def train_classifier(
             visit_col=visit_col,
             single_snapshot_per_visit=single_snapshot_per_visit_test,
             label_col=label_col,
+            seed=random_state,
         )
     else:
         X_test, y_test = None, None
@@ -866,6 +870,7 @@ def train_classifier(
                 visit_col=visit_col,
                 single_snapshot_per_visit=single_snapshot_per_visit_calibration,
                 label_col=label_col,
+                seed=random_state,
             )
         elif single_snapshot_per_visit_calibration == single_snapshot_per_visit_valid:
             X_calibration, y_calibration = X_valid, y_valid
@@ -877,6 +882,7 @@ def train_classifier(
                 visit_col=visit_col,
                 single_snapshot_per_visit=single_snapshot_per_visit_calibration,
                 label_col=label_col,
+                seed=random_state,
             )
     else:
         X_calibration, y_calibration = X_valid, y_valid
@@ -1176,8 +1182,8 @@ def train_multiple_classifiers(
         provided, probability calibration is fitted on this frame instead of
         validation for every prediction time (see `train_classifier`).
     random_state : int, optional
-        Seed for the undersampling draw, passed to `train_classifier` for
-        every prediction time, by default 42.
+        Seed for snapshot selection and the undersampling draw, passed to
+        ``train_classifier`` for every prediction time, by default 42.
 
     Returns
     -------
