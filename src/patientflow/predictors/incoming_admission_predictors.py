@@ -877,6 +877,7 @@ class IncomingAdmissionPredictor(BaseEstimator, TransformerMixin, ABC):
         yta_time_interval: timedelta,
         num_days: Optional[int],
         stratify_by_weekday: bool = True,
+        date_span: Optional[Tuple[date, date]] = None,
     ):
         if len(df.index) == 0:
             zero_rates = self._empty_arrival_rates_dict(yta_time_interval)
@@ -895,7 +896,11 @@ class IncomingAdmissionPredictor(BaseEstimator, TransformerMixin, ABC):
         out = {"arrival_rates_dict": arrival_rates_dict}
         if stratify_by_weekday:
             out["arrival_rates_by_weekday"] = time_varying_arrival_rates_by_weekday(
-                df, yta_time_interval, num_days, verbose=self.verbose
+                df,
+                yta_time_interval,
+                num_days,
+                verbose=self.verbose,
+                date_span=date_span,
             )
         return out
 
@@ -1078,6 +1083,20 @@ class IncomingAdmissionPredictor(BaseEstimator, TransformerMixin, ABC):
         # zero-rate weights via ``_calculate_parameters`` so downstream
         # ``predict()`` calls remain valid; callers can inspect the counter
         # after fit to surface configuration mismatches.
+
+        # Derive the training-window date span from the full (unfiltered)
+        # training frame.  This is passed to ``_calculate_parameters`` so that
+        # weekday arrival rates for each filter use the same denominator —
+        # the number of weekday occurrences in the whole training window —
+        # rather than the (possibly shorter) span of the filtered subset.
+        if isinstance(train_df.index, pd.DatetimeIndex) and len(train_df.index) > 0:
+            training_date_span: Optional[Tuple[date, date]] = (
+                train_df.index.date.min(),
+                train_df.index.date.max(),
+            )
+        else:
+            training_date_span = None
+
         self.weights = {}
         self.empty_filter_count = 0
         if self.filters:
@@ -1090,6 +1109,7 @@ class IncomingAdmissionPredictor(BaseEstimator, TransformerMixin, ABC):
                     yta_time_interval,
                     num_days,
                     stratify_by_weekday=stratify_by_weekday,
+                    date_span=training_date_span,
                 )
         else:
             self.weights["unfiltered"] = self._calculate_parameters(
@@ -1097,6 +1117,7 @@ class IncomingAdmissionPredictor(BaseEstimator, TransformerMixin, ABC):
                 yta_time_interval,
                 num_days,
                 stratify_by_weekday=stratify_by_weekday,
+                date_span=training_date_span,
             )
 
         effective_metadata_days = self._resolve_num_days(train_df, num_days)

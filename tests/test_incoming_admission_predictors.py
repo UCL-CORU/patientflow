@@ -1275,6 +1275,81 @@ class TestIncomingAdmissionPredictors(unittest.TestCase):
             p2["medical"]["agg_proba"].values,
         )
 
+    def test_sparse_filter_weekday_rates_use_training_window_span(self):
+        """Weekday rates for a sparse filter use the full training window, not the filter's own span.
+
+        Regression test for #264: before the fix, a filter whose arrivals
+        covered only part of the training window had its weekday rates divided
+        by too few weekday occurrences, inflating the rates.
+        """
+        # Build a 10-week frame (Mon 1 Jan 2024 – Sun 10 Mar 2024).
+        # "common" appears every day; "sparse" appears only in weeks 5–6.
+        rows = []
+        start = datetime(2024, 1, 1)
+        for day_offset in range(70):
+            day = start + timedelta(days=day_offset)
+            # 3 common arrivals per day at 10:00, 11:00, 12:00
+            for h in (10, 11, 12):
+                rows.append(
+                    {
+                        "arrival": day.replace(hour=h, minute=0),
+                        "specialty": "common",
+                    }
+                )
+            # sparse arrivals only in days 28–41 (weeks 5–6)
+            if 28 <= day_offset < 42:
+                for h in (10, 11, 12):
+                    rows.append(
+                        {
+                            "arrival": day.replace(hour=h, minute=0),
+                            "specialty": "sparse",
+                        }
+                    )
+
+        df = pd.DataFrame(rows).set_index(
+            pd.DatetimeIndex(pd.DataFrame(rows)["arrival"])
+        )
+
+        filters = {
+            "common": {"specialty": "common"},
+            "sparse": {"specialty": "sparse"},
+        }
+        predictor = DirectAdmissionPredictor(filters=filters)
+        predictor.fit(
+            df,
+            yta_time_interval=timedelta(hours=1),
+            num_days=70,
+            stratify_by_weekday=True,
+        )
+
+        # Both filters should sum to roughly the same total across all
+        # weekdays, scaled by the number of days each filter has data.
+        # The key assertion: for any single weekday d, the sparse filter's
+        # rate must equal (sparse arrivals on weekday d) / (occurrences of d
+        # in the FULL 70-day window), not in the 14-day sparse sub-window.
+        for d in range(7):
+            common_rates = predictor.weights["common"]["arrival_rates_by_weekday"][d]
+            sparse_rates = predictor.weights["sparse"]["arrival_rates_by_weekday"][d]
+
+            common_total = sum(common_rates.values())
+            sparse_total = sum(sparse_rates.values())
+
+            # common has 70 days of data, sparse has 14 days.
+            # With the correct denominator (full window), sparse total should
+            # be roughly 1/5 of common total (14/70 = 0.2).
+            # With the BUG (sparse's own span), sparse total would be roughly
+            # equal to common total (both divided by ~the same count of that
+            # weekday within their own span → same per-day arrival count).
+            if common_total > 0:
+                ratio = sparse_total / common_total
+                self.assertLess(
+                    ratio,
+                    0.5,
+                    f"Weekday {d}: sparse/common ratio {ratio:.2f} is too high — "
+                    "weekday rates may be using the filter's own date span "
+                    "instead of the training window (issue #264)",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
