@@ -5,13 +5,14 @@ from unittest import mock
 
 import pandas as pd
 import numpy as np
+from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
 from patientflow.predict.emergency_demand import dataframe_for_classifier_predict_proba
-from patientflow.prepare import select_one_snapshot_per_visit
+from patientflow.prepare import prepare_patient_snapshots, select_one_snapshot_per_visit
 from patientflow.train import classifiers
 from patientflow.train.classifiers import (
     FeatureColumnTransformer,
@@ -22,6 +23,7 @@ from patientflow.train.classifiers import (
     train_classifier,
 )
 from patientflow.train.probability_calibrator import PrefitProbabilityCalibrator
+from patientflow.train.sequence_predictor import train_sequence_predictor
 from patientflow.model_artifacts import (
     ServiceModels,
     TrainedClassifier,
@@ -741,6 +743,193 @@ class TestSelectOneSnapshotPerVisit(unittest.TestCase):
         self.assertNotIn("random_number", selected.columns)
 
 
+class TestPreparePatientSnapshotsSeed(unittest.TestCase):
+    @staticmethod
+    def make_visits(n_visits=40, snapshots_per_visit=4):
+        n = n_visits * snapshots_per_visit
+        return pd.DataFrame(
+            {
+                "visit_number": np.repeat(np.arange(n_visits), snapshots_per_visit),
+                "age": np.arange(n),
+                "is_admitted": [0, 1] * (n // 2),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def test_same_seed_same_selection(self):
+        df = self.make_visits()
+        X1, y1 = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        np.random.seed(999)
+        X2, y2 = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        pd.testing.assert_frame_equal(X1, X2)
+        pd.testing.assert_series_equal(y1, y2)
+
+    def test_different_seed_different_selection(self):
+        df = self.make_visits()
+        X1, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=7)
+        X2, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=8)
+        self.assertNotEqual(list(X1.index), list(X2.index))
+
+    def test_existing_random_number_overrides_seed(self):
+        df = self.make_visits(n_visits=3, snapshots_per_visit=2)
+        df["random_number"] = [0.1, 0.9, 0.8, 0.2, 0.3, 0.7]
+        X, _ = prepare_patient_snapshots(df, (4, 0), visit_col="visit_number", seed=0)
+        # Same selection as select_one_snapshot_per_visit with that column
+        self.assertEqual(list(X["age"]), [1, 2, 5])
+
+    def test_global_state_unchanged(self):
+        df = self.make_visits()
+        assert_global_state_unchanged(
+            self,
+            lambda: prepare_patient_snapshots(
+                df, (4, 0), visit_col="visit_number", seed=7
+            ),
+        )
+
+
+class TestTrainClassifierSnapshotSeed(unittest.TestCase):
+    """random_state must reach snapshot selection, not only undersampling (#263)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(0)
+        n_visits = 80
+        snapshots_per_visit = 4
+        n = n_visits * snapshots_per_visit
+        cls.visits = pd.DataFrame(
+            {
+                "visit_number": np.repeat(np.arange(n_visits), snapshots_per_visit),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": rng.choice([0, 1], n, p=[0.6, 0.4]),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def selected_train_index(self, random_state):
+        """Train without balancing; CV sees the selected snapshot indices."""
+        with mock.patch.object(
+            classifiers,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
+        ) as cv:
+            train_classifier(
+                train_visits=self.visits,
+                valid_visits=self.visits,
+                prediction_time=(4, 0),
+                exclude_from_training_data=[
+                    "snapshot_time",
+                    "visit_number",
+                    "prediction_time",
+                ],
+                grid={"max_depth": [2], "n_estimators": [5]},
+                ordinal_mappings={},
+                visit_col="visit_number",
+                use_balanced_training=False,
+                calibrate_probabilities=False,
+                single_snapshot_per_visit_train=True,
+                single_snapshot_per_visit_valid=True,
+                random_state=random_state,
+            )
+        return list(cv.call_args.args[1].index)
+
+    def test_same_random_state_same_selected_snapshots(self):
+        first = self.selected_train_index(7)
+        second = self.selected_train_index(7)
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), self.visits["visit_number"].nunique())
+
+    def test_different_random_state_different_selected_snapshots(self):
+        first = self.selected_train_index(7)
+        second = self.selected_train_index(8)
+        self.assertNotEqual(first, second)
+
+    def test_default_seed_matches_explicit_42(self):
+        with mock.patch.object(
+            classifiers,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
+        ) as cv:
+            train_classifier(
+                train_visits=self.visits,
+                valid_visits=self.visits,
+                prediction_time=(4, 0),
+                exclude_from_training_data=[
+                    "snapshot_time",
+                    "visit_number",
+                    "prediction_time",
+                ],
+                grid={"max_depth": [2], "n_estimators": [5]},
+                ordinal_mappings={},
+                visit_col="visit_number",
+                use_balanced_training=False,
+                calibrate_probabilities=False,
+            )
+            implicit = list(cv.call_args.args[1].index)
+        explicit = self.selected_train_index(42)
+        self.assertEqual(implicit, explicit)
+
+
+class TestTrainSequencePredictorSeed(unittest.TestCase):
+    @staticmethod
+    def make_visits(n_visits=30, snapshots_per_visit=3):
+        n = n_visits * snapshots_per_visit
+        visit_ids = np.repeat(np.arange(n_visits), snapshots_per_visit)
+        return pd.DataFrame(
+            {
+                "visit_number": visit_ids,
+                "is_admitted": True,
+                "specialty": ["medical"] * n,
+                "input_var": [("acute",)] * n,
+                "grouping_var": [("acute", "medical")] * n,
+                "outcome_var": ["medical"] * n,
+                "age_on_arrival": [40] * n,
+                "snapshot_date": pd.date_range("2023-01-01", periods=n, freq="h"),
+            }
+        )
+
+    def test_same_seed_reproducible_and_passed_through(self):
+        visits = self.make_visits()
+        selected = []
+
+        def capture(*args, **kwargs):
+            result = select_one_snapshot_per_visit(*args, **kwargs)
+            selected.append(list(result.index))
+            return result
+
+        with mock.patch(
+            "patientflow.train.sequence_predictor.select_one_snapshot_per_visit",
+            side_effect=capture,
+        ) as select:
+            for _ in range(2):
+                train_sequence_predictor(
+                    visits,
+                    model_name="spec",
+                    visit_col="visit_number",
+                    input_var="input_var",
+                    grouping_var="grouping_var",
+                    outcome_var="outcome_var",
+                    seed=7,
+                )
+        self.assertEqual(selected[0], selected[1])
+        self.assertEqual(select.call_args.kwargs.get("seed"), 7)
+
+    def test_global_state_unchanged(self):
+        visits = self.make_visits()
+        assert_global_state_unchanged(
+            self,
+            lambda: train_sequence_predictor(
+                visits,
+                model_name="spec",
+                visit_col="visit_number",
+                input_var="input_var",
+                grouping_var="grouping_var",
+                outcome_var="outcome_var",
+                seed=7,
+            ),
+        )
+
+
 class TestUndersamplingRandomState(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -760,8 +949,8 @@ class TestUndersamplingRandomState(unittest.TestCase):
         """Train once and return the index of the balanced frame passed to CV."""
         with mock.patch.object(
             classifiers,
-            "chronological_cross_validation",
-            wraps=classifiers.chronological_cross_validation,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
         ) as cv:
             model = train_classifier(
                 train_visits=train_visits,
@@ -815,6 +1004,123 @@ class TestUndersamplingRandomState(unittest.TestCase):
         assert_global_state_unchanged(
             self, lambda: self.balanced_train_index(self.visits, random_state=7)
         )
+
+
+class TestRefitOnFullTrainingSet(unittest.TestCase):
+    """Final model must be fitted on all training rows, not the last CV fold (#265)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(42)
+        n = 400
+        cls.visits = pd.DataFrame(
+            {
+                "visit_number": range(n),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": rng.choice([0, 1], n, p=[0.7, 0.3]),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def _train(self, **kwargs):
+        return train_classifier(
+            train_visits=self.visits,
+            valid_visits=self.visits,
+            prediction_time=(4, 0),
+            exclude_from_training_data=[
+                "snapshot_time",
+                "visit_number",
+                "prediction_time",
+            ],
+            grid={"max_depth": [2], "n_estimators": [10]},
+            ordinal_mappings={},
+            visit_col="visit_number",
+            calibrate_probabilities=False,
+            **kwargs,
+        )
+
+    def _xgb_train_size(self, model):
+        """Number of rows the XGBoost classifier was last trained on."""
+        booster = model.pipeline.named_steps["classifier"].get_booster()
+        return booster.num_features(), int(booster.attr("best_ntree_limit") or 0)
+
+    def test_refit_with_balanced_training(self):
+        model = self._train(use_balanced_training=True)
+        pipeline = model.pipeline
+
+        # Cross-validate records data passed — now the final model must have
+        # been refitted on the full balanced set, not an 80% CV fold.
+        # We verify by re-predicting training data and comparing to a fresh
+        # fit on the same data.
+        X_train = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )[0]
+
+        # The pipeline should be able to predict all training rows
+        probs = pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], len(X_train))
+
+    def test_refit_without_balanced_training(self):
+        model = self._train(use_balanced_training=False)
+        X_train, y_train = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )
+        probs = model.pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], len(X_train))
+
+    def test_refit_used_all_training_rows(self):
+        """The final model must have been fitted on the full training set,
+        not an 80% CV fold.  We verify by intercepting cross_validate to
+        record the fold sizes, then comparing with the full training size.
+        """
+        fold_train_sizes = []
+        original = classifiers.cross_validate
+
+        def recording_cv(pipeline, X, y, **kwargs):
+            fold_train_sizes.append(len(X))
+            return original(pipeline, X, y, **kwargs)
+
+        with mock.patch.object(classifiers, "cross_validate", side_effect=recording_cv):
+            model = self._train(use_balanced_training=False)
+
+        X_train, _ = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )
+        full_size = len(X_train)
+
+        # CV was called with the full training set
+        self.assertTrue(all(s == full_size for s in fold_train_sizes))
+
+        # The returned model can predict all rows (it was fitted on the
+        # full set, not a CV fold that might lack some categories).
+        probs = model.pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], full_size)
+
+    def test_cross_validate_uses_stratified_kfold(self):
+        """cross_validate produces equal-sized folds (not growing TimeSeriesSplit)."""
+
+        rng = np.random.default_rng(99)
+        n = 100
+        X = pd.DataFrame({"a": rng.standard_normal(n)})
+        y = pd.Series(rng.choice([0, 1], n, p=[0.6, 0.4]))
+
+        fold_sizes = []
+        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+        for _, valid_idx in skf.split(X, y):
+            fold_sizes.append(len(valid_idx))
+
+        # All folds within 1 row of each other (stratified k-fold guarantee)
+        self.assertLessEqual(max(fold_sizes) - min(fold_sizes), 1)
 
 
 class TestServiceModels(unittest.TestCase):

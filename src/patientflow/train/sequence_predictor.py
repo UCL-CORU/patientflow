@@ -8,6 +8,8 @@ utilities for filtering patient data and training specialized sequence predictor
 The logic in this module is specific to the implementation at UCLH.
 """
 
+from typing import Optional
+
 from pandas import DataFrame
 
 from patientflow.prepare import (
@@ -82,6 +84,7 @@ def train_sequence_predictor(
     grouping_var: str,
     outcome_var: str,
     specialty_col: str = "specialty",
+    seed: Optional[int] = 42,
 ) -> SequenceToOutcomePredictor:
     """
     Train a specialty prediction model.
@@ -103,13 +106,17 @@ def train_sequence_predictor(
     specialty_col : str, default='specialty'
         Column naming the patient's specialty / service unit. Used to drop rows
         with a missing specialty and to exclude the special (paediatric) category.
+    seed : int or None, optional
+        Seed for snapshot selection via ``select_one_snapshot_per_visit``,
+        by default 42. Ignored when ``train_visits`` already has a
+        ``random_number`` column.
 
     Returns
     -------
     SequencePredictor
         Trained SequencePredictor model.
     """
-    visits_single = select_one_snapshot_per_visit(train_visits, visit_col)
+    visits_single = select_one_snapshot_per_visit(train_visits, visit_col, seed=seed)
     admitted = visits_single[
         (visits_single.is_admitted) & ~(visits_single[specialty_col].isnull())
     ]

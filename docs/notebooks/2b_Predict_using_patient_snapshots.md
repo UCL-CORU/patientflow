@@ -234,7 +234,7 @@ Below I'm using `train_classifier()`, which is a wrapper on standard scikit-lear
 - `calibration_method`: options are sigmoid or isotonic; I have found that sigmoid (the default) works better.
 - `evaluate_on_test`: by default, this is set to False so the function will not return performance metrics for the test set; it is good practice to evaluate on the test set only when happy with validation set performance
 
-By default, the function will use an XGBoost classifier, initialised with the hyperparameter grid provided, with log loss as the evaluation metric. Chronological cross-validation is used, with the best hyperparameters selected based on minimising log loss in the validation set. We chose XGBoost because it is quick to train, generally performs well, and handles missing values.
+By default, the function will use an XGBoost classifier, initialised with the hyperparameter grid provided, with log loss as the evaluation metric. Stratified k-fold cross-validation is used, with the best hyperparameters selected based on minimising log loss in the validation set. The best pipeline is then refitted on the full training set before calibration. We chose XGBoost because it is quick to train, generally performs well, and handles missing values.
 
 If you wish to use a different classifier, you can use another argument:
 
