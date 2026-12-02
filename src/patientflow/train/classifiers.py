@@ -10,8 +10,8 @@ Functions
 ---------
 evaluate_predictions
     Calculate multiple metrics (AUC, log loss, AUPRC) for given predictions
-chronological_cross_validation
-    Perform time series cross-validation with multiple metrics
+cross_validate
+    Perform stratified k-fold cross-validation with multiple metrics
 initialise_model
     Initialize a model with given hyperparameters
 create_column_transformer
@@ -45,7 +45,7 @@ import pandas as pd
 
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import roc_auc_score, log_loss, average_precision_score
-from sklearn.model_selection import TimeSeriesSplit, ParameterGrid
+from sklearn.model_selection import StratifiedKFold, ParameterGrid
 from sklearn.preprocessing import (
     FunctionTransformer,
     OneHotEncoder,
@@ -337,33 +337,40 @@ def evaluate_predictions(
     )
 
 
-def chronological_cross_validation(
-    pipeline: Pipeline, X: DataFrame, y: Series, n_splits: int = 5
+def cross_validate(
+    pipeline: Pipeline,
+    X: DataFrame,
+    y: Series,
+    n_splits: int = 5,
+    random_state: Optional[int] = 42,
 ) -> Dict[str, float]:
-    """Perform time series cross-validation with multiple metrics.
+    """Perform stratified k-fold cross-validation with multiple metrics.
 
     Parameters
     ----------
     pipeline : Pipeline
-        Sklearn pipeline to evaluate
+        Sklearn pipeline to evaluate.
     X : DataFrame
-        Feature matrix
+        Feature matrix.
     y : Series
-        Target labels
+        Target labels.
     n_splits : int, optional
-        Number of time series splits, by default 5
+        Number of folds, by default 5.
+    random_state : int or None, optional
+        Seed for the fold split, by default 42.
 
     Returns
     -------
     Dict[str, float]
-        Dictionary containing training and validation metrics
+        Dictionary containing training and validation metrics averaged
+        across folds.
     """
-    tscv = TimeSeriesSplit(n_splits=n_splits)
+    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
 
     train_metrics: List[FoldResults] = []
     valid_metrics: List[FoldResults] = []
 
-    for train_idx, valid_idx in tscv.split(X):
+    for train_idx, valid_idx in skf.split(X, y):
         X_train, X_valid = X.iloc[train_idx], X.iloc[valid_idx]
         y_train, y_valid = y.iloc[train_idx], y.iloc[valid_idx]
 
@@ -386,6 +393,10 @@ def chronological_cross_validation(
     return {f"train_{metric}": value for metric, value in train_means.items()} | {
         f"valid_{metric}": value for metric, value in valid_means.items()
     }
+
+
+# Keep old name as alias for backward compatibility
+chronological_cross_validation = cross_validate
 
 
 def initialise_model(
@@ -749,10 +760,11 @@ def train_classifier(
         on validation (so validation is no longer an honest holdout for
         calibration).
     random_state : int, optional
-        Seed for snapshot selection (via ``prepare_patient_snapshots``) and
-        for the local generator that undersamples the majority class when
-        ``use_balanced_training`` is True, by default 42. None draws
-        without a seed. Recorded in the balance metadata.
+        Seed for snapshot selection (via ``prepare_patient_snapshots``),
+        stratified k-fold cross-validation, and the local generator that
+        undersamples the majority class when ``use_balanced_training`` is
+        True, by default 42. None draws without a seed. Recorded in the
+        balance metadata.
 
     Returns
     -------
@@ -954,8 +966,8 @@ def train_classifier(
             ]
         )
 
-        cv_results = chronological_cross_validation(
-            pipeline, X_train, y_train, n_splits=5
+        cv_results = cross_validate(
+            pipeline, X_train, y_train, n_splits=5, random_state=random_state
         )
         # Store trial results
         trials_list.append(
@@ -970,42 +982,47 @@ def train_classifier(
             best_cv_results = dict(cv_results)
             best_model.pipeline = pipeline
 
-            # Get feature metadata if available
-            try:
-                feature_metadata = get_feature_metadata(pipeline)
-                has_feature_importance = True
-            except (AttributeError, NotImplementedError):
-                feature_metadata = {
-                    "feature_names": column_transformer.get_feature_names_out().tolist(),
-                    "feature_importances": [],
-                }
-                has_feature_importance = False
+    # Refit the best pipeline on the full (balanced) training set.
+    # CV only fits on fold subsets; the returned model must see all rows.
+    if best_model.pipeline is not None:
+        best_model.pipeline.fit(X_train, y_train)
 
-            # Update training results
-            best_training.training_info = {
-                "cv_trials": trials_list,
-                "features": {
-                    "names": feature_metadata["feature_names"],
-                    "importances": feature_metadata["feature_importances"],
-                    "has_importance_values": has_feature_importance,
-                },
-                "dataset_info": dataset_metadata,
-                "dataset_preparation": snapshot_metadata,
+        # Get feature metadata after the full refit
+        try:
+            feature_metadata = get_feature_metadata(best_model.pipeline)
+            has_feature_importance = True
+        except (AttributeError, NotImplementedError):
+            ct = best_model.pipeline.named_steps["feature_transformer"]
+            feature_metadata = {
+                "feature_names": ct.get_feature_names_out().tolist(),
+                "feature_importances": [],
             }
+            has_feature_importance = False
 
-            if calibrate_probabilities:
-                best_training.calibration_info = {
-                    "method": calibration_method,
-                    "source": {
-                        "dataset": "calibration"
-                        if calibration_visits is not None
-                        else "validation",
-                        "single_snapshot_per_visit": single_snapshot_per_visit_calibration,
-                        "deployment_like_validation": calibrate_on_deployment_like_validation,
-                        "n_samples": len(y_calibration),
-                        "positive_rate": float(y_calibration.mean()),
-                    },
-                }
+        best_training.training_info = {
+            "cv_trials": trials_list,
+            "features": {
+                "names": feature_metadata["feature_names"],
+                "importances": feature_metadata["feature_importances"],
+                "has_importance_values": has_feature_importance,
+            },
+            "dataset_info": dataset_metadata,
+            "dataset_preparation": snapshot_metadata,
+        }
+
+        if calibrate_probabilities:
+            best_training.calibration_info = {
+                "method": calibration_method,
+                "source": {
+                    "dataset": "calibration"
+                    if calibration_visits is not None
+                    else "validation",
+                    "single_snapshot_per_visit": single_snapshot_per_visit_calibration,
+                    "deployment_like_validation": calibrate_on_deployment_like_validation,
+                    "n_samples": len(y_calibration),
+                    "positive_rate": float(y_calibration.mean()),
+                },
+            }
 
     # Apply probability calibration to the best model if requested
     if calibrate_probabilities and best_model.pipeline is not None:

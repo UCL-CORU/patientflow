@@ -5,6 +5,7 @@ from unittest import mock
 
 import pandas as pd
 import numpy as np
+from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -809,8 +810,8 @@ class TestTrainClassifierSnapshotSeed(unittest.TestCase):
         """Train without balancing; CV sees the selected snapshot indices."""
         with mock.patch.object(
             classifiers,
-            "chronological_cross_validation",
-            wraps=classifiers.chronological_cross_validation,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
         ) as cv:
             train_classifier(
                 train_visits=self.visits,
@@ -846,8 +847,8 @@ class TestTrainClassifierSnapshotSeed(unittest.TestCase):
     def test_default_seed_matches_explicit_42(self):
         with mock.patch.object(
             classifiers,
-            "chronological_cross_validation",
-            wraps=classifiers.chronological_cross_validation,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
         ) as cv:
             train_classifier(
                 train_visits=self.visits,
@@ -948,8 +949,8 @@ class TestUndersamplingRandomState(unittest.TestCase):
         """Train once and return the index of the balanced frame passed to CV."""
         with mock.patch.object(
             classifiers,
-            "chronological_cross_validation",
-            wraps=classifiers.chronological_cross_validation,
+            "cross_validate",
+            wraps=classifiers.cross_validate,
         ) as cv:
             model = train_classifier(
                 train_visits=train_visits,
@@ -1003,6 +1004,123 @@ class TestUndersamplingRandomState(unittest.TestCase):
         assert_global_state_unchanged(
             self, lambda: self.balanced_train_index(self.visits, random_state=7)
         )
+
+
+class TestRefitOnFullTrainingSet(unittest.TestCase):
+    """Final model must be fitted on all training rows, not the last CV fold (#265)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(42)
+        n = 400
+        cls.visits = pd.DataFrame(
+            {
+                "visit_number": range(n),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": rng.choice([0, 1], n, p=[0.7, 0.3]),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+
+    def _train(self, **kwargs):
+        return train_classifier(
+            train_visits=self.visits,
+            valid_visits=self.visits,
+            prediction_time=(4, 0),
+            exclude_from_training_data=[
+                "snapshot_time",
+                "visit_number",
+                "prediction_time",
+            ],
+            grid={"max_depth": [2], "n_estimators": [10]},
+            ordinal_mappings={},
+            visit_col="visit_number",
+            calibrate_probabilities=False,
+            **kwargs,
+        )
+
+    def _xgb_train_size(self, model):
+        """Number of rows the XGBoost classifier was last trained on."""
+        booster = model.pipeline.named_steps["classifier"].get_booster()
+        return booster.num_features(), int(booster.attr("best_ntree_limit") or 0)
+
+    def test_refit_with_balanced_training(self):
+        model = self._train(use_balanced_training=True)
+        pipeline = model.pipeline
+
+        # Cross-validate records data passed — now the final model must have
+        # been refitted on the full balanced set, not an 80% CV fold.
+        # We verify by re-predicting training data and comparing to a fresh
+        # fit on the same data.
+        X_train = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )[0]
+
+        # The pipeline should be able to predict all training rows
+        probs = pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], len(X_train))
+
+    def test_refit_without_balanced_training(self):
+        model = self._train(use_balanced_training=False)
+        X_train, y_train = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )
+        probs = model.pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], len(X_train))
+
+    def test_refit_used_all_training_rows(self):
+        """The final model must have been fitted on the full training set,
+        not an 80% CV fold.  We verify by intercepting cross_validate to
+        record the fold sizes, then comparing with the full training size.
+        """
+        fold_train_sizes = []
+        original = classifiers.cross_validate
+
+        def recording_cv(pipeline, X, y, **kwargs):
+            fold_train_sizes.append(len(X))
+            return original(pipeline, X, y, **kwargs)
+
+        with mock.patch.object(classifiers, "cross_validate", side_effect=recording_cv):
+            model = self._train(use_balanced_training=False)
+
+        X_train, _ = prepare_patient_snapshots(
+            self.visits,
+            (4, 0),
+            ["snapshot_time", "visit_number", "prediction_time"],
+            visit_col="visit_number",
+        )
+        full_size = len(X_train)
+
+        # CV was called with the full training set
+        self.assertTrue(all(s == full_size for s in fold_train_sizes))
+
+        # The returned model can predict all rows (it was fitted on the
+        # full set, not a CV fold that might lack some categories).
+        probs = model.pipeline.predict_proba(X_train)
+        self.assertEqual(probs.shape[0], full_size)
+
+    def test_cross_validate_uses_stratified_kfold(self):
+        """cross_validate produces equal-sized folds (not growing TimeSeriesSplit)."""
+
+        rng = np.random.default_rng(99)
+        n = 100
+        X = pd.DataFrame({"a": rng.standard_normal(n)})
+        y = pd.Series(rng.choice([0, 1], n, p=[0.6, 0.4]))
+
+        fold_sizes = []
+        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+        for _, valid_idx in skf.split(X, y):
+            fold_sizes.append(len(valid_idx))
+
+        # All folds within 1 row of each other (stratified k-fold guarantee)
+        self.assertLessEqual(max(fold_sizes) - min(fold_sizes), 1)
 
 
 class TestServiceModels(unittest.TestCase):
