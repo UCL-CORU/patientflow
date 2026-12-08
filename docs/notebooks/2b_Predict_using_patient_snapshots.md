@@ -329,7 +329,7 @@ def print_class_balance(d):
 print_class_balance(results['dataset_info']['train_valid_test_class_balance'])
 ```
 
-    The training_info object contains the following keys: dict_keys(['cv_trials', 'features', 'dataset_info', 'dataset_preparation'])
+    The training_info object contains the following keys: dict_keys(['cv_trials', 'cv', 'best_parameters', 'features', 'dataset_info', 'dataset_preparation'])
 
     Number in each set{'train_set_no': 412, 'valid_set_no': 141, 'test_set_no': None}
     train: 70.1% neg, 29.9% pos
@@ -375,11 +375,9 @@ results['cv_trials']
 
 ```python
 
-# Find the trial with the lowest validation logloss
-best_trial = min(results["cv_trials"], key=lambda trial: trial.cv_results['valid_logloss'])
+# Selected grid point is stored during training
+print(f'The best parameters are: {results["best_parameters"]}')
 
-# print the best parameters
-print(f'The best parameters are: {best_trial.parameters}')
 ```
 
     The best parameters are: {'n_estimators': 20}

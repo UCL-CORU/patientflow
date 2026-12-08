@@ -1341,3 +1341,72 @@ class TestGroupedCrossValidation(unittest.TestCase):
         pipeline = Pipeline([("classifier", XGBClassifier(n_estimators=2))])
         with self.assertRaisesRegex(ValueError, "align row for row"):
             cross_validate(pipeline, X, y, groups=np.arange(len(X) - 1))
+
+
+class TestBestParameters(unittest.TestCase):
+    """Selected grid point is stored in training_info["best_parameters"] (#272)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(42)
+        n = 200
+        cls.visits = pd.DataFrame(
+            {
+                "visit_number": range(n),
+                "age": rng.integers(0, 100, n),
+                "is_admitted": rng.choice([0, 1], n, p=[0.7, 0.3]),
+                "snapshot_time": pd.date_range("2023-01-01", periods=n, freq="h"),
+                "prediction_time": [(4, 0)] * n,
+            }
+        )
+        cls.exclude = ["snapshot_time", "visit_number", "prediction_time"]
+
+    def _train(self, **kwargs):
+        params = dict(
+            train_visits=self.visits,
+            valid_visits=self.visits,
+            prediction_time=(4, 0),
+            exclude_from_training_data=self.exclude,
+            grid={"max_depth": [2], "n_estimators": [5, 10, 15]},
+            ordinal_mappings={},
+            visit_col="visit_number",
+            calibrate_probabilities=False,
+            single_snapshot_per_visit=False,
+        )
+        params.update(kwargs)
+        return train_classifier(**params)
+
+    def test_best_parameters_is_lowest_valid_logloss(self):
+        model = self._train()
+        info = model.training_results.training_info
+        expected = min(
+            info["cv_trials"], key=lambda trial: trial.cv_results["valid_logloss"]
+        ).parameters
+        self.assertEqual(info["best_parameters"], expected)
+
+    def test_best_parameters_tie_breaks_first_grid_point(self):
+        real_cv = classifiers.cross_validate
+        call_count = {"n": 0}
+
+        def tied_cv(pipeline, X, y, **kwargs):
+            call_count["n"] += 1
+            results = real_cv(pipeline, X, y, **kwargs)
+            results = dict(results)
+            results["valid_logloss"] = 0.5
+            return results
+
+        with mock.patch.object(classifiers, "cross_validate", side_effect=tied_cv):
+            model = self._train(grid={"n_estimators": [20, 30, 40]})
+
+        self.assertGreaterEqual(call_count["n"], 3)
+        self.assertEqual(
+            model.training_results.training_info["best_parameters"],
+            {"n_estimators": 20},
+        )
+
+    def test_best_parameters_match_refitted_classifier(self):
+        model = self._train()
+        best = model.training_results.training_info["best_parameters"]
+        clf_params = model.pipeline.named_steps["classifier"].get_params()
+        for key, value in best.items():
+            self.assertEqual(clf_params[key], value)
