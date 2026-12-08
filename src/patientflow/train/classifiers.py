@@ -868,7 +868,10 @@ def train_classifier(
         cross-validation scheme is recorded in
         ``training_results.training_info["cv"]``, with keys ``splitter``
         (class name), ``n_splits``, ``shuffle``, ``group_col`` and
-        ``random_state``.
+        ``random_state``. The selected grid point is recorded in
+        ``training_results.training_info["best_parameters"]`` (a copy of
+        that trial's ``parameters``): lowest mean CV ``valid_logloss``,
+        first ``ParameterGrid`` point on a tie.
 
     """
     single_snapshot_per_visit_train = (
@@ -1070,6 +1073,7 @@ def train_classifier(
     trials_list: List[HyperParameterTrial] = []
     best_logloss = float("inf")
     best_cv_results: Optional[Dict[str, float]] = None
+    best_parameters: Optional[Dict[str, Any]] = None
 
     for params in ParameterGrid(grid):
         # Initialize model based on provided class
@@ -1104,6 +1108,7 @@ def train_classifier(
         if cv_results["valid_logloss"] < best_logloss:
             best_logloss = cv_results["valid_logloss"]
             best_cv_results = dict(cv_results)
+            best_parameters = params.copy()
             best_model.pipeline = pipeline
 
     # Refit the best pipeline on the full (balanced) training set.
@@ -1126,6 +1131,7 @@ def train_classifier(
         best_training.training_info = {
             "cv_trials": trials_list,
             "cv": cv_scheme,
+            "best_parameters": best_parameters,
             "features": {
                 "names": feature_metadata["feature_names"],
                 "importances": feature_metadata["feature_importances"],
