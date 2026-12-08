@@ -106128,7 +106128,10 @@ visits in the training data.</p>
 cross-validation scheme is recorded in
 <code>training_results.training_info["cv"]</code>, with keys <code>splitter</code>
 (class name), <code>n_splits</code>, <code>shuffle</code>, <code>group_col</code> and
-<code>random_state</code>.</p>
+<code>random_state</code>. The selected grid point is recorded in
+<code>training_results.training_info["best_parameters"]</code> (a copy of
+that trial's <code>parameters</code>): lowest mean CV <code>valid_logloss</code>,
+first <code>ParameterGrid</code> point on a tie.</p>
               </div>
             </td>
           </tr>
@@ -106621,7 +106624,13 @@ cross-validation scheme is recorded in
 <span class="normal">1243</span>
 <span class="normal">1244</span>
 <span class="normal">1245</span>
-<span class="normal">1246</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_classifier</span><span class="p">(</span>
+<span class="normal">1246</span>
+<span class="normal">1247</span>
+<span class="normal">1248</span>
+<span class="normal">1249</span>
+<span class="normal">1250</span>
+<span class="normal">1251</span>
+<span class="normal">1252</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_classifier</span><span class="p">(</span>
     <span class="n">train_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">valid_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">prediction_time</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
@@ -106729,7 +106738,10 @@ cross-validation scheme is recorded in
 <span class="sd">        cross-validation scheme is recorded in</span>
 <span class="sd">        ``training_results.training_info["cv"]``, with keys ``splitter``</span>
 <span class="sd">        (class name), ``n_splits``, ``shuffle``, ``group_col`` and</span>
-<span class="sd">        ``random_state``.</span>
+<span class="sd">        ``random_state``. The selected grid point is recorded in</span>
+<span class="sd">        ``training_results.training_info["best_parameters"]`` (a copy of</span>
+<span class="sd">        that trial's ``parameters``): lowest mean CV ``valid_logloss``,</span>
+<span class="sd">        first ``ParameterGrid`` point on a tie.</span>
 
 <span class="sd">    """</span>
     <span class="n">single_snapshot_per_visit_train</span> <span class="o">=</span> <span class="p">(</span>
@@ -106931,6 +106943,7 @@ cross-validation scheme is recorded in
     <span class="n">trials_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">HyperParameterTrial</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">best_logloss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)</span>
     <span class="n">best_cv_results</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">best_parameters</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">for</span> <span class="n">params</span> <span class="ow">in</span> <span class="n">ParameterGrid</span><span class="p">(</span><span class="n">grid</span><span class="p">):</span>
         <span class="c1"># Initialize model based on provided class</span>
@@ -106965,6 +106978,7 @@ cross-validation scheme is recorded in
         <span class="k">if</span> <span class="n">cv_results</span><span class="p">[</span><span class="s2">"valid_logloss"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">best_logloss</span><span class="p">:</span>
             <span class="n">best_logloss</span> <span class="o">=</span> <span class="n">cv_results</span><span class="p">[</span><span class="s2">"valid_logloss"</span><span class="p">]</span>
             <span class="n">best_cv_results</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cv_results</span><span class="p">)</span>
+            <span class="n">best_parameters</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">best_model</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">pipeline</span>
 
     <span class="c1"># Refit the best pipeline on the full (balanced) training set.</span>
@@ -106987,6 +107001,7 @@ cross-validation scheme is recorded in
         <span class="n">best_training</span><span class="o">.</span><span class="n">training_info</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"cv_trials"</span><span class="p">:</span> <span class="n">trials_list</span><span class="p">,</span>
             <span class="s2">"cv"</span><span class="p">:</span> <span class="n">cv_scheme</span><span class="p">,</span>
+            <span class="s2">"best_parameters"</span><span class="p">:</span> <span class="n">best_parameters</span><span class="p">,</span>
             <span class="s2">"features"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="s2">"names"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_names"</span><span class="p">],</span>
                 <span class="s2">"importances"</span><span class="p">:</span> <span class="n">feature_metadata</span><span class="p">[</span><span class="s2">"feature_importances"</span><span class="p">],</span>
@@ -107560,13 +107575,7 @@ default 5. Folds are grouped by <code>visit_col</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/patientflow/train/classifiers.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1249</span>
-<span class="normal">1250</span>
-<span class="normal">1251</span>
-<span class="normal">1252</span>
-<span class="normal">1253</span>
-<span class="normal">1254</span>
-<span class="normal">1255</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1255</span>
 <span class="normal">1256</span>
 <span class="normal">1257</span>
 <span class="normal">1258</span>
@@ -107688,7 +107697,13 @@ default 5. Folds are grouped by <code>visit_col</code>.</p>
 <span class="normal">1374</span>
 <span class="normal">1375</span>
 <span class="normal">1376</span>
-<span class="normal">1377</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_multiple_classifiers</span><span class="p">(</span>
+<span class="normal">1377</span>
+<span class="normal">1378</span>
+<span class="normal">1379</span>
+<span class="normal">1380</span>
+<span class="normal">1381</span>
+<span class="normal">1382</span>
+<span class="normal">1383</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_multiple_classifiers</span><span class="p">(</span>
     <span class="n">train_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">valid_visits</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
     <span class="n">grid</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Any</span><span class="p">]],</span>

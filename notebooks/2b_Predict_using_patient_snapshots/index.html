@@ -1916,7 +1916,7 @@ def print_class_balance(d):
 
 print_class_balance(results['dataset_info']['train_valid_test_class_balance'])
 </code></pre>
-<pre><code>The training_info object contains the following keys: dict_keys(['cv_trials', 'features', 'dataset_info', 'dataset_preparation'])
+<pre><code>The training_info object contains the following keys: dict_keys(['cv_trials', 'cv', 'best_parameters', 'features', 'dataset_info', 'dataset_preparation'])
 
 Number in each set{'train_set_no': 412, 'valid_set_no': 141, 'test_set_no': None}
 train: 70.1% neg, 29.9% pos
@@ -1952,11 +1952,9 @@ results['cv_trials']
  HyperParameterTrial(parameters={'n_estimators': 40}, cv_results={'train_auc': np.float64(0.9966901551317282), 'train_logloss': np.float64(0.16839291733590328), 'train_auprc': np.float64(0.9957460357414476), 'valid_auc': np.float64(0.7385623148781044), 'valid_logloss': np.float64(0.7471921767090972), 'valid_auprc': np.float64(0.7319157690354547)})]
 </code></pre>
 <pre><code class="language-python">
-# Find the trial with the lowest validation logloss
-best_trial = min(results[&quot;cv_trials&quot;], key=lambda trial: trial.cv_results['valid_logloss'])
+# Selected grid point is stored during training
+print(f'The best parameters are: {results[&quot;best_parameters&quot;]}')
 
-# print the best parameters
-print(f'The best parameters are: {best_trial.parameters}')
 </code></pre>
 <pre><code>The best parameters are: {'n_estimators': 20}
 </code></pre>
