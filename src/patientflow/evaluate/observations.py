@@ -540,6 +540,77 @@ def validate_observation_mode_for_component(
         )
 
 
+def count_cohort_size(
+    observation_mode: str,
+    *,
+    snapshot_date: date,
+    prediction_time: Tuple[int, int],
+    ed_visits: Optional[pd.DataFrame] = None,
+    inpatient_visits: Optional[pd.DataFrame] = None,
+    admission_type: Optional[str] = None,
+) -> Optional[int]:
+    """Count the snapshot cohort that the observed count is drawn from.
+
+    This is the number of trials for a Binomial benchmark: everyone who could
+    contribute to ``count_observed`` at this moment, whatever their outcome.
+
+    - ED current modes (``admitted_at_some_point``, ``admitted_in_window``):
+      every row of *ed_visits* at (*snapshot_date*, *prediction_time*), with
+      no service filter, so every patient in ED.
+    - ``departed_in_window``: rows of *inpatient_visits* at the same moment,
+      filtered to *admission_type* when given. The frame is already scoped to
+      one service, as for ``count_observed``.
+
+    Parameters
+    ----------
+    observation_mode : str
+        One of ``OBSERVATION_MODES``.
+    snapshot_date : datetime.date
+        Snapshot calendar date.
+    prediction_time : tuple of (int, int)
+        Hour and minute of the prediction moment.
+    ed_visits : pandas.DataFrame, optional
+        ED snapshots with ``snapshot_date`` and ``prediction_time``. Used for
+        ED current modes.
+    inpatient_visits : pandas.DataFrame, optional
+        Inpatient snapshots for one service with ``snapshot_date`` and
+        ``prediction_time``. Used for ``departed_in_window``.
+    admission_type : str, optional
+        Keep only rows with this ``admission_type`` (departures only).
+
+    Returns
+    -------
+    int or None
+        Cohort size. ``None`` for arrival modes, which have no fixed cohort,
+        or when the required frame is missing.
+
+    Raises
+    ------
+    ValueError
+        If *admission_type* is given and *inpatient_visits* has no
+        ``admission_type`` column.
+    """
+    if observation_mode in _ED_CURRENT_ARRIVAL_OBSERVATION_MODES:
+        frame = ed_visits
+    elif observation_mode in _DEPARTURE_OBSERVATION_MODES:
+        frame = inpatient_visits
+    else:
+        return None
+    if frame is None:
+        return None
+    mask = (frame["snapshot_date"] == snapshot_date) & (
+        frame["prediction_time"] == prediction_time
+    )
+    if observation_mode in _DEPARTURE_OBSERVATION_MODES and admission_type is not None:
+        if "admission_type" not in frame.columns:
+            raise ValueError(
+                "departed_in_window with admission_type requires column "
+                "'admission_type' on inpatient_visits"
+            )
+        mask = mask & (frame["admission_type"] == admission_type)
+    return int(mask.sum())
+
+
 def count_observed(
     observation_mode: str,
     *,

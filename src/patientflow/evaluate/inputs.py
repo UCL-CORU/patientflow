@@ -383,6 +383,9 @@ class EvaluationInputs:
         Optional ``flow_name`` → ``benchmark_kind`` → specialty PMF dicts for
         alternative-distribution benchmarks (see
         `add_distribution_benchmark_from_service_dict`).
+    distribution_benchmark_rates : dict
+        Optional ``flow_name`` → ``service`` → ``(hour, minute)`` → rate for
+        the service-rate benchmark (see `add_distribution_benchmark_rates`).
     eval_split : str
         Holdout assessed by this run: ``"valid"`` (default) or ``"test"``.
         Drives plot cohort labels; visit frames and snapshot dates must match.
@@ -405,6 +408,9 @@ class EvaluationInputs:
         default_factory=dict
     )
     distribution_benchmark_pmfs: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    distribution_benchmark_rates: Dict[str, Dict[str, Dict[Tuple[int, int], float]]] = (
+        field(default_factory=dict)
+    )
 
     def __post_init__(self) -> None:
         if not self.prediction_times:
@@ -452,6 +458,9 @@ class EvaluationInputsBuilder:
         self._observation_contexts: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self._distribution_benchmark_cohorts: Dict[str, Dict[str, Any]] = {}
         self._distribution_benchmark_pmfs: Dict[str, Dict[str, Any]] = {}
+        self._distribution_benchmark_rates: Dict[
+            str, Dict[str, Dict[Tuple[int, int], float]]
+        ] = {}
 
     def set_flow_selection(
         self, flow_selection: FlowSelection
@@ -795,6 +804,74 @@ class EvaluationInputsBuilder:
         per_flow[str(benchmark_kind)] = dict(prob_dist_by_service)
         return self
 
+    def add_distribution_benchmark_rates(
+        self,
+        flow_name: str,
+        rates_by_service: Mapping[str, Mapping[Tuple[int, int], float]],
+    ) -> EvaluationInputsBuilder:
+        """Register a benchmark rate for each service and prediction time.
+
+        Distribution evaluation scores ``Binomial(n, rate)`` against the same
+        observed counts as the model, where ``n`` is the size of the snapshot
+        cohort (see ``patientflow.evaluate.observations.count_cohort_size``):
+        everyone in ED for ED current flows, or the service's inpatients for
+        departures. Results are written as ``rpit_cvm_service_rate_*``, with
+        ``rpit_cvm_service_rate_w2_reduction`` (benchmark minus model W²) and
+        the rate used in ``rpit_cvm_service_rate_p``.
+
+        The rate is a simple average with no model in it. Calculate it from
+        training data, not from the evaluation split. For ED current, use the
+        share of all ED snapshots admitted to the service; for departures, the
+        share of the service's inpatient snapshots that leave within the
+        window. A service or prediction time with no rate gets no service-rate
+        benchmark. The hospital-wide benchmark from
+        ``add_distribution_benchmark_cohort`` is unchanged. As with every
+        ``*_w2_reduction``, a negative ``rpit_cvm_service_rate_w2_reduction``
+        sets ``chart_flagged``.
+
+        Only applies to targets whose ``observation_mode`` has a fixed cohort
+        (``admitted_at_some_point``, ``admitted_in_window`` or
+        ``departed_in_window``).
+
+        Parameters
+        ----------
+        flow_name : str
+            Must match the ``flow_name`` on the distribution target.
+        rates_by_service : mapping
+            ``service`` → ``(hour, minute)`` → rate in ``[0, 1]``.
+
+        Returns
+        -------
+        EvaluationInputsBuilder
+            ``self`` for method chaining.
+
+        Raises
+        ------
+        ValueError
+            If a rate is outside ``[0, 1]`` or a prediction time is not an
+            ``(hour, minute)`` pair.
+        """
+        self._require_basics()
+        per_flow = self._distribution_benchmark_rates.setdefault(flow_name, {})
+        for service, by_time in rates_by_service.items():
+            per_service: Dict[Tuple[int, int], float] = {}
+            for prediction_time, rate in by_time.items():
+                if len(tuple(prediction_time)) != 2:
+                    raise ValueError(
+                        f"prediction time {prediction_time!r} for service "
+                        f"{service!r} must be an (hour, minute) pair"
+                    )
+                hour, minute = prediction_time
+                rate_f = float(rate)
+                if not 0.0 <= rate_f <= 1.0:
+                    raise ValueError(
+                        f"benchmark rate {rate!r} for service {service!r} at "
+                        f"{prediction_time!r} must be between 0 and 1"
+                    )
+                per_service[(int(hour), int(minute))] = rate_f
+            per_flow[str(service)] = per_service
+        return self
+
     def add_arrival_deltas(
         self,
         flow_name: str,
@@ -1027,5 +1104,9 @@ class EvaluationInputsBuilder:
             distribution_benchmark_pmfs={
                 fn: {kind: dict(pmfs) for kind, pmfs in per.items()}
                 for fn, per in self._distribution_benchmark_pmfs.items()
+            },
+            distribution_benchmark_rates={
+                fn: {svc: dict(rates) for svc, rates in per.items()}
+                for fn, per in self._distribution_benchmark_rates.items()
             },
         )

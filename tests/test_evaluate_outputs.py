@@ -33,6 +33,7 @@ from patientflow.evaluate.inputs import (
     EvaluationTarget,
     MadcapGrouping,
 )
+from patientflow.evaluate.observations import count_cohort_size
 from patientflow.evaluate.runner import run_evaluation
 from patientflow.evaluate.scalars import (
     SUBGROUP_CALIBRATION_COMPONENT,
@@ -281,7 +282,7 @@ def _pmf_leaves(dates: list[date], pmf: list[float]) -> dict:
     return {mk: {d: {"agg_predicted": {"agg_proba": np.array(pmf)}} for d in dates}}
 
 
-def _ed_current_inputs(ed_visits, prob_by_service, *, cohort=True):
+def _ed_current_inputs(ed_visits, prob_by_service, *, rates=None, cohort=True):
     builder = (
         _builder()
         .with_evaluation_targets([_ed_current_target()])
@@ -299,6 +300,8 @@ def _ed_current_inputs(ed_visits, prob_by_service, *, cohort=True):
         builder = builder.add_distribution_benchmark_cohort(
             admissions_ed_visits=ed_visits
         )
+    if rates is not None:
+        builder = builder.add_distribution_benchmark_rates("ed_current_beds", rates)
     return builder.build()
 
 
@@ -381,6 +384,160 @@ def test_run_evaluation_passes_seed_and_records_it(tmp_path: Path):
         manifest = yaml.safe_load(out["manifest_path"].read_text())
         assert manifest["evaluation"]["seed"] == 5
     assert w2[0] == w2[1]
+
+
+# --- Service-rate benchmark --------------------------------------------------
+
+
+def test_count_cohort_size_ed_counts_everyone_in_ed():
+    d = date(2024, 1, 1)
+    ed_visits = _ed_visits({d: ["medical", "surgical", None, None]})
+    n = count_cohort_size(
+        "admitted_at_some_point",
+        snapshot_date=d,
+        prediction_time=PT,
+        ed_visits=ed_visits,
+    )
+    assert n == 4
+
+
+def test_count_cohort_size_departures_filters_admission_type():
+    d = date(2024, 1, 1)
+    inpatients = pd.DataFrame(
+        {
+            "snapshot_date": [d, d, d],
+            "prediction_time": [PT, PT, PT],
+            "admission_type": ["elective", "emergency", "emergency"],
+        }
+    )
+    n = count_cohort_size(
+        "departed_in_window",
+        snapshot_date=d,
+        prediction_time=PT,
+        inpatient_visits=inpatients,
+        admission_type="emergency",
+    )
+    assert n == 2
+    assert (
+        count_cohort_size(
+            "arrived_in_window", snapshot_date=d, prediction_time=PT, ed_visits=None
+        )
+        is None
+    )
+
+
+def _simulated_ed(dates, n_in_ed: int, p_medical: float, seed: int) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    return _ed_visits(
+        {
+            d: ["medical" if rng.random() < p_medical else None for _ in range(n_in_ed)]
+            for d in dates
+        }
+    )
+
+
+def test_service_rate_benchmark_near_one_sixth_with_true_rate(tmp_path: Path):
+    dates = _dates(300)
+    n_in_ed, p = 20, 0.15
+    ed_visits = _simulated_ed(dates, n_in_ed, p, seed=5)
+    # Model PMF deliberately shorter than n: the benchmark must not use it.
+    inputs = _ed_current_inputs(
+        ed_visits,
+        {"medical": _pmf_leaves(dates, [0.1, 0.2, 0.3, 0.2, 0.1, 0.1])},
+        rates={"medical": {PT: p}},
+    )
+
+    (row,) = _evaluate_ed_current(inputs, tmp_path, seed=1)
+
+    assert row["rpit_cvm_service_rate_p"] == p
+    assert row["rpit_cvm_service_rate_mean_w2"] < 0.5
+    assert row["rpit_cvm_service_rate_seed"] == 1
+    assert row["rpit_cvm_service_rate_w2_reduction"] == pytest.approx(
+        row["rpit_cvm_service_rate_mean_w2"] - row["rpit_cvm_mean_w2"]
+    )
+
+
+def test_service_rate_benchmark_uses_everyone_in_ed_as_n(tmp_path: Path):
+    """With n = everyone in ED, a rate of 1 predicts exactly what is observed."""
+    dates = _dates(5)
+    ed_visits = _ed_visits({d: ["medical"] * 3 for d in dates})
+    inputs = _ed_current_inputs(
+        ed_visits,
+        # A collapsed one-point PMF at 0, as for large cohorts with 0/1
+        # probabilities. Taking n from it would give Binomial(0, 1).
+        {"medical": _pmf_leaves(dates, [1.0])},
+        rates={"medical": {PT: 1.0}},
+    )
+
+    (row,) = _evaluate_ed_current(inputs, tmp_path, seed=0)
+
+    # Binomial(3, 1) is a point mass on the observed 3, so the randomised PIT
+    # is uniform and W² averages about 1/6. With n = 0 every PIT would be 1,
+    # giving W² of about 1.67.
+    assert row["rpit_cvm_service_rate_mean_w2"] < 0.3
+    assert row["rpit_cvm_mean_w2"] > 1.5
+
+
+def test_service_rate_missing_rate_and_existing_fields_unchanged(tmp_path: Path):
+    dates = _dates(30)
+    ed_visits = _simulated_ed(dates, 10, 0.2, seed=6)
+    pmf = [0.1, 0.3, 0.3, 0.2, 0.1]
+    prob = {"medical": _pmf_leaves(dates, pmf), "surgical": _pmf_leaves(dates, pmf)}
+    ed_visits.loc[ed_visits.index[::7], "specialty"] = "surgical"
+
+    without = _evaluate_ed_current(
+        _ed_current_inputs(ed_visits, prob), tmp_path, seed=3
+    )
+    with_rates = _evaluate_ed_current(
+        _ed_current_inputs(ed_visits, prob, rates={"medical": {PT: 0.2}}),
+        tmp_path,
+        seed=3,
+    )
+
+    by_svc = {r["service"]: r for r in with_rates}
+    assert "rpit_cvm_service_rate_mean_w2" in by_svc["medical"]
+    assert not any(k.startswith("rpit_cvm_service_rate") for k in by_svc["surgical"])
+    for before in without:
+        after = by_svc[before["service"]]
+        for key, value in before.items():
+            assert after[key] == value, key
+
+
+def test_service_rate_rejected_for_arrival_modes(tmp_path: Path):
+    target = EvaluationTarget(
+        flow_name="ed_yta_beds",
+        flow_type="admissions",
+        evaluation_mode="distribution",
+        component="bed_demand_ed_yta",
+        observation_mode="arrived_in_window",
+    )
+    inputs = (
+        _builder()
+        .with_evaluation_targets([target])
+        .add_distributions_from_service_dict(
+            "ed_yta_beds",
+            prob_dist_by_service={"medical": _pmf_leaves(_dates(2), [0.5, 0.5])},
+            model_name=MODEL_NAME,
+        )
+        .add_distribution_benchmark_rates("ed_yta_beds", {"medical": {PT: 0.1}})
+        .build()
+    )
+    with pytest.raises(ValueError, match="no fixed cohort"):
+        evaluate_distribution(
+            inputs, target, distributions_dir=tmp_path, collector=ScalarsCollector()
+        )
+
+
+@pytest.mark.parametrize(
+    "rates, message",
+    [
+        ({"medical": {PT: 1.5}}, "between 0 and 1"),
+        ({"medical": {(10, 0, 0): 0.1}}, "hour, minute"),
+    ],
+)
+def test_add_distribution_benchmark_rates_validates(rates, message):
+    with pytest.raises(ValueError, match=message):
+        _builder().add_distribution_benchmark_rates("ed_current_beds", rates)
 
 
 # --- Subgroup rows -----------------------------------------------------------

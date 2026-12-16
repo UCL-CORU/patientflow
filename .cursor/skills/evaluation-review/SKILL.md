@@ -101,8 +101,11 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
 - `rpit_cvm_mean_w2` - model calibration (lower is better; under perfect
   calibration the CvM statistic averages ~0.17, so values near that are good
   and values >= 1.0 warrant a look).
-- `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline;
+- `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline with one hospital-wide
+  rate from the evaluation split; `rpit_cvm_service_rate_*` - Binomial(n,
+  rate) with each service's own training-period rate (`_p` is the rate);
   `rpit_cvm_specialty_proportions_*` - a training-mix baseline (when present).
+  The service-rate benchmark is the stronger one to beat.
 - `observed_total` / `expected_total` - observed count and predicted mean,
   summed over snapshot dates. Use them to tell busy services from quiet ones.
   Windows overlap, so don't add them across prediction times as patient

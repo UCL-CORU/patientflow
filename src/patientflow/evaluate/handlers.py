@@ -27,6 +27,7 @@ from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 from patientflow.evaluate.calibration import (
     MIN_DISTRIBUTION_SNAPSHOTS,
     benchmark_cohort_key_for_observation_mode,
+    binomial_pmf_from_n_p,
     build_benchmark_prob_dist_dict,
     global_p_bar_by_prediction_time,
     poisson_pmf_covering,
@@ -53,6 +54,7 @@ from patientflow.evaluate.inputs import (
 )
 from patientflow.evaluate.observations import (
     admission_type_filter_for_distribution_component,
+    count_cohort_size,
     count_observed,
     count_observed_applies_specialty_filter,
     count_observed_label_kwargs,
@@ -1259,6 +1261,81 @@ def _benchmark_p_bar_by_prediction_time(
     )
 
 
+SERVICE_RATE_PREFIX = "rpit_cvm_service_rate"
+
+
+def _service_rate_benchmark_fields(
+    series_dict: Mapping[Any, Mapping[str, Any]],
+    *,
+    rate: float,
+    target: EvaluationTarget,
+    prediction_time: Tuple[int, int],
+    observation_frame: pd.DataFrame,
+    model_mean_w2: float,
+    seed: Optional[int],
+) -> Dict[str, Any]:
+    """Score ``Binomial(n, rate)`` per snapshot, with ``n`` the cohort size.
+
+    Parameters
+    ----------
+    series_dict : mapping
+        ``snapshot`` → normalised leaf for one service and prediction time,
+        with ``agg_observed`` already recomputed.
+    rate : float
+        Registered benchmark rate for this service and prediction time.
+    target : EvaluationTarget
+        Distribution target (gives the observation mode and component).
+    prediction_time : tuple of int
+        ``(hour, minute)`` of the prediction moment.
+    observation_frame : pandas.DataFrame
+        Frame used for observed counts on this service.
+    model_mean_w2 : float
+        Mean W² of the model on the same snapshots.
+    seed : int, optional
+        Seed for the randomised PIT draws.
+
+    Returns
+    -------
+    dict
+        ``rpit_cvm_service_rate_*`` fields, ``rpit_cvm_service_rate_w2_reduction``
+        and ``rpit_cvm_service_rate_p``. Empty when there are too few snapshots
+        to score.
+    """
+    observation_mode = _require_observation_mode(target)
+    frame_key = observation_context_frame_key(observation_mode)
+    frame_kwargs: Dict[str, Any] = {frame_key: observation_frame}
+    if frame_key == "inpatient_visits":
+        frame_kwargs["admission_type"] = (
+            admission_type_filter_for_distribution_component(target.component)
+        )
+    bench_dict: Dict[Any, Dict[str, Any]] = {}
+    for snap, leaf in series_dict.items():
+        if not isinstance(leaf, Mapping):
+            continue
+        n = count_cohort_size(
+            observation_mode,
+            snapshot_date=_coerce_snapshot_date(snap),
+            prediction_time=prediction_time,
+            **frame_kwargs,
+        )
+        if n is None:
+            continue
+        bench_dict[snap] = {
+            "agg_predicted": {"agg_proba": binomial_pmf_from_n_p(n, rate)},
+            "agg_observed": leaf.get("agg_observed", 0),
+        }
+    result = rpit_cvm_calibration_score(bench_dict, seed=seed)
+    if result is None:
+        return {}
+    return {
+        **rpit_cvm_result_to_scalar_fields(
+            result, prefix=SERVICE_RATE_PREFIX, seed=seed
+        ),
+        f"{SERVICE_RATE_PREFIX}_w2_reduction": result.mean_w2 - model_mean_w2,
+        f"{SERVICE_RATE_PREFIX}_p": rate,
+    }
+
+
 def evaluate_distribution(
     inputs: EvaluationInputs,
     target: EvaluationTarget,
@@ -1304,6 +1381,16 @@ def evaluate_distribution(
     emitted only when ``observation_mode`` supports a benchmark cohort and
     ``add_distribution_benchmark_cohort`` registered the matching eval-split
     frame (not for yet-to-arrive ``arrived_in_window`` modes).
+
+    When ``add_distribution_benchmark_rates`` registered a rate for the
+    service and prediction time, the row also has ``rpit_cvm_service_rate_*``
+    fields: ``Binomial(n, rate)`` scored against the same observed counts,
+    where ``n`` is the snapshot cohort from the observation frame (everyone in
+    ED for ED current; the service's inpatients, filtered by admission type,
+    for departures). ``rpit_cvm_service_rate_w2_reduction`` is benchmark minus
+    model W², and ``rpit_cvm_service_rate_p`` is the rate. Services without a
+    rate get no such fields. Registering rates for a target with no fixed
+    cohort (arrival modes) raises ``ValueError``.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.distribution_by_flow.get(target.flow_name)
@@ -1313,6 +1400,16 @@ def evaluate_distribution(
     model_name: str = str(block.get("model_name") or "admissions")
     prediction_dict = inputs.prediction_dict
     p_bar_by_pt = _benchmark_p_bar_by_prediction_time(inputs, target)
+    service_rates = inputs.distribution_benchmark_rates.get(target.flow_name, {})
+    if service_rates and (
+        benchmark_cohort_key_for_observation_mode(_require_observation_mode(target))
+        is None
+    ):
+        raise ValueError(
+            f"Benchmark rates are registered for flow {target.flow_name!r}, but "
+            f"observation_mode={target.observation_mode!r} has no fixed cohort "
+            "to apply them to"
+        )
     if not prob_by_svc:
         collector.merge_service_summary_slice(
             f"{target.evaluation_mode}/{target.flow_name}/{target.component}",
@@ -1446,6 +1543,20 @@ def evaluate_distribution(
                                 "rpit_cvm_benchmark_p_bar": p_bar,
                             }
                         )
+
+            service_rate = service_rates.get(str(service), {}).get(pt)
+            if service_rate is not None and pf_result is not None:
+                row.update(
+                    _service_rate_benchmark_fields(
+                        series_dict,
+                        rate=service_rate,
+                        target=target,
+                        prediction_time=pt,
+                        observation_frame=observation_frame,
+                        model_mean_w2=pf_result.mean_w2,
+                        seed=seed,
+                    )
+                )
 
             alt_by_kind = inputs.distribution_benchmark_pmfs.get(target.flow_name, {})
             for benchmark_kind, alt_prob_by_svc in alt_by_kind.items():
