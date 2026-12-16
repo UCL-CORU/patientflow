@@ -39,6 +39,11 @@ RELIABILITY_MIN_OBSERVATIONS_DISTRIBUTION: int = 30
 
 SERVICE_SENTINEL_ALL: str = "_all_"
 
+# ``component`` of classifier subgroup rows (one row per prediction time,
+# MADCAP grouping and subgroup). Kept apart from the target's own component so
+# readers of the flow-level classifier rows are unaffected.
+SUBGROUP_CALIBRATION_COMPONENT: str = "subgroup_calibration"
+
 
 def scalar_target_fields(target: EvaluationTarget) -> Dict[str, Any]:
     """Return identity fields shared by every ``evaluation_rows`` entry for *target*.
@@ -72,10 +77,16 @@ def scalar_merge_key(row: Mapping[str, Any]) -> Tuple[Any, ...]:
     tuple
         Components in order: `evaluation_mode`, `flow`, `service`,
         `component`, `prediction_time` (normalised to `(hour, minute)` or
-        `None`), `model_name` (empty string if absent).
+        `None`), `model_name` (empty string if absent), `grouping` and
+        `subgroup` (both `None` except on subgroup rows).
 
     Notes
     -----
+    Classifier subgroup rows (``component="subgroup_calibration"``) share
+    every other key field within a prediction time, so ``grouping`` and
+    ``subgroup`` keep them apart.
+
+
     Survival rows use `prediction_time=None` and typically
     `service="_all_"`. Classifier model-diagnostics rows use a non-empty
     `model_name` (the clocked model key, e.g. ``admissions_0600``). Their
@@ -95,6 +106,8 @@ def scalar_merge_key(row: Mapping[str, Any]) -> Tuple[Any, ...]:
         row.get("component"),
         _json_key_prediction_time(row.get("prediction_time")),
         row.get("model_name") or "",
+        row.get("grouping"),
+        row.get("subgroup"),
     )
 
 

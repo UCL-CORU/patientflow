@@ -27,8 +27,10 @@ from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 from patientflow.evaluate.calibration import (
     MIN_DISTRIBUTION_SNAPSHOTS,
     benchmark_cohort_key_for_observation_mode,
+    binomial_pmf_from_n_p,
     build_benchmark_prob_dist_dict,
     global_p_bar_by_prediction_time,
+    poisson_pmf_covering,
     rpit_cvm_calibration_score,
     rpit_cvm_result_to_scalar_fields,
 )
@@ -52,6 +54,7 @@ from patientflow.evaluate.inputs import (
 )
 from patientflow.evaluate.observations import (
     admission_type_filter_for_distribution_component,
+    count_cohort_size,
     count_observed,
     count_observed_applies_specialty_filter,
     count_observed_label_kwargs,
@@ -62,6 +65,7 @@ from patientflow.evaluate.scalars import (
     RELIABILITY_MIN_OBSERVATIONS_TRANSITION,
     RELIABILITY_MIN_POSITIVE_CASES,
     SERVICE_SENTINEL_ALL,
+    SUBGROUP_CALIBRATION_COMPONENT,
     ScalarsCollector,
     scalar_target_fields,
 )
@@ -76,10 +80,19 @@ from patientflow.model_artifacts import TrainedClassifier
 from patientflow.prepare import prepare_patient_snapshots
 from patientflow.viz.epudd import plot_epudd
 from patientflow.viz.features import plot_features
-from patientflow.viz.observed_against_expected import plot_arrival_deltas
+from patientflow.viz.observed_against_expected import (
+    _arrival_counts_for_clock,
+    _resolve_arrival_rate_baseline,
+    plot_arrival_deltas,
+)
 from patientflow.viz.calibration import plot_calibration
 from patientflow.viz.estimated_probabilities import plot_estimated_probabilities
-from patientflow.viz.madcap import plot_madcap, plot_madcap_by_group
+from patientflow.viz.madcap import (
+    known_madcap_subgroup_mask,
+    madcap_subgroup_labels,
+    plot_madcap,
+    plot_madcap_by_group,
+)
 from patientflow.viz.survival_curve import plot_admission_time_survival_curve
 
 logger = logging.getLogger(__name__)
@@ -312,6 +325,145 @@ def _disambiguate_classifier_plot_filename(
     return f"{fn.stem}_{clock}{fn.suffix}"
 
 
+def _predict_on_clock_snapshots(
+    model: TrainedClassifier,
+    visits: pd.DataFrame,
+    label_col: str,
+) -> Optional[Tuple[pd.DataFrame, pd.Series, np.ndarray]]:
+    """Predict on every evaluation snapshot at the model's prediction time.
+
+    Uses the calibrated pipeline when present and the snapshot selection in
+    ``CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT``, as the classifier plots do.
+
+    Parameters
+    ----------
+    model : TrainedClassifier
+        Model to apply.
+    visits : pandas.DataFrame
+        Registered ``visits_df`` for the flow.
+    label_col : str
+        Binary label column in ``visits``.
+
+    Returns
+    -------
+    tuple or None
+        ``(X, y, y_pred)``: the snapshots as returned by
+        ``prepare_patient_snapshots``, their labels and predicted
+        probabilities. ``None`` when ``visits`` has no snapshots at the
+        model's prediction time.
+
+    Raises
+    ------
+    ValueError
+        If the model has no fitted pipeline.
+    """
+    pipeline = model.calibrated_pipeline or model.pipeline
+    if pipeline is None:
+        raise ValueError(
+            "TrainedClassifier has no pipeline; evaluation scores the model on "
+            "the registered visits_df."
+        )
+    prediction_time = model.training_results.prediction_time
+    if len(visits) == 0 or not (visits["prediction_time"] == prediction_time).any():
+        return None
+    X, y = prepare_patient_snapshots(
+        df=visits,
+        prediction_time=prediction_time,
+        single_snapshot_per_visit=CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT,
+        label_col=label_col,
+    )
+    X_model = X
+    if "feature_columns" not in pipeline.named_steps:
+        X_model = add_missing_columns(pipeline, X)
+    y_pred = np.asarray(pipeline.predict_proba(X_model)[:, 1], dtype=float)
+    return X, y, y_pred
+
+
+def _subgroup_calibration_rows(
+    target: EvaluationTarget,
+    models: Sequence[TrainedClassifier],
+    *,
+    base_name: str,
+    visits: pd.DataFrame,
+    label_col: str,
+    groupings: Sequence[Any],
+) -> List[Dict[str, Any]]:
+    """Return one row per prediction time, MADCAP grouping and subgroup.
+
+    Uses the same snapshots, pipeline and subgroup labels as the
+    MADCAP-by-group plots. Snapshots whose subgroup is unknown or missing are
+    left out, as in the plots.
+
+    Parameters
+    ----------
+    target : EvaluationTarget
+        Classifier probability-quality target.
+    models : sequence of TrainedClassifier
+        One model per prediction time.
+    base_name : str
+        Prefix for ``get_model_key``.
+    visits : pandas.DataFrame
+        Registered ``visits_df`` for the flow.
+    label_col : str
+        Binary label column in ``visits``.
+    groupings : sequence of MadcapGrouping
+        Groupings to report. Groupings whose column is not on ``visits`` are
+        skipped, as in the plots.
+
+    Returns
+    -------
+    list of dict
+        Scalar rows with ``component`` set to
+        ``SUBGROUP_CALIBRATION_COMPONENT``.
+
+    Raises
+    ------
+    ValueError
+        If any grouping column is on ``visits`` but ``visits`` has no
+        ``prediction_time`` column, or a model has no fitted pipeline.
+    """
+    present = [g for g in groupings if g.column in visits.columns]
+    if not present:
+        return []
+    if "prediction_time" not in visits.columns:
+        raise ValueError(
+            f"visits_df for {target.flow_name!r} has no 'prediction_time' "
+            "column; subgroup calibration rows need it to select each model's "
+            "snapshots."
+        )
+    rows: List[Dict[str, Any]] = []
+    for m in models:
+        predicted = _predict_on_clock_snapshots(m, visits, label_col)
+        if predicted is None:
+            continue
+        X, y, y_pred = predicted
+        hour, minute = m.training_results.prediction_time
+        y_arr = np.asarray(y, dtype=float)
+        for grouping in present:
+            labels = madcap_subgroup_labels(X, grouping.column).reset_index(drop=True)
+            known = known_madcap_subgroup_mask(labels)
+            known_labels = labels[known].astype(str).to_numpy()
+            for subgroup in sorted(set(known_labels)):
+                in_group = known_labels == subgroup
+                n_positive = int(y_arr[known][in_group].sum())
+                rows.append(
+                    {
+                        **scalar_target_fields(target),
+                        "service": SERVICE_SENTINEL_ALL,
+                        "component": SUBGROUP_CALIBRATION_COMPONENT,
+                        "prediction_time": [hour, minute],
+                        "model_name": _classifier_model_key(m, base_name),
+                        "grouping": grouping.column,
+                        "subgroup": subgroup,
+                        "n_samples": int(in_group.sum()),
+                        "n_positive_cases": n_positive,
+                        "expected_positive_cases": float(y_pred[known][in_group].sum()),
+                        "reliable": n_positive >= RELIABILITY_MIN_POSITIVE_CASES,
+                    }
+                )
+    return rows
+
+
 def _score_classifier_on_visits(
     model: TrainedClassifier,
     visits: pd.DataFrame,
@@ -343,14 +495,8 @@ def _score_classifier_on_visits(
     ValueError
         If the model has no fitted pipeline.
     """
-    pipeline = model.calibrated_pipeline or model.pipeline
-    if pipeline is None:
-        raise ValueError(
-            "TrainedClassifier has no pipeline; evaluation scores the model on "
-            "the registered visits_df."
-        )
-    prediction_time = model.training_results.prediction_time
-    if len(visits) == 0 or not (visits["prediction_time"] == prediction_time).any():
+    predicted = _predict_on_clock_snapshots(model, visits, label_col)
+    if predicted is None:
         return {
             "auroc": None,
             "auprc": None,
@@ -358,15 +504,7 @@ def _score_classifier_on_visits(
             "n_samples": 0,
             "n_positive_cases": 0,
         }
-    X, y = prepare_patient_snapshots(
-        df=visits,
-        prediction_time=prediction_time,
-        single_snapshot_per_visit=CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT,
-        label_col=label_col,
-    )
-    if "feature_columns" not in pipeline.named_steps:
-        X = add_missing_columns(pipeline, X)
-    y_pred = pipeline.predict_proba(X)[:, 1]
+    _X, y, y_pred = predicted
     both_classes = y.nunique() == 2
     return {
         "auroc": float(roc_auc_score(y, y_pred)) if both_classes else None,
@@ -714,6 +852,33 @@ def _distribution_expectation(leaf: Mapping[str, Any]) -> float:
     return 0.0
 
 
+def _distribution_totals(
+    series_dict: Mapping[Any, Mapping[str, Any]],
+) -> Dict[str, Any]:
+    """Return observed and expected totals over the snapshot leaves of one clock.
+
+    Parameters
+    ----------
+    series_dict : mapping
+        ``snapshot`` → normalised leaf for one service and prediction time.
+
+    Returns
+    -------
+    dict
+        ``observed_total`` (sum of ``agg_observed``) and ``expected_total``
+        (sum of each leaf's predicted mean).
+    """
+    leaves = [leaf for leaf in series_dict.values() if isinstance(leaf, Mapping)]
+    return {
+        "observed_total": int(
+            sum(int(leaf.get("agg_observed", 0) or 0) for leaf in leaves)
+        ),
+        "expected_total": float(
+            sum(_distribution_expectation(leaf) for leaf in leaves)
+        ),
+    }
+
+
 def _service_is_inactive_distribution(
     per_date: Mapping[Any, Any],
     *,
@@ -925,7 +1090,11 @@ def evaluate_classifier_probability_quality(
         Output directory for this flow (same tree as model diagnostics:
         `classifiers_dir / target.flow_name`).
     collector : ScalarsCollector
-        Receives one flow-level row (``charts_generated`` only; no headline metrics).
+        Receives one flow-level row (``charts_generated`` only; no headline
+        metrics), plus the subgroup rows described in Notes.
+    charts : {``none``, ``flagged``, ``all``}, optional
+        Chart emission mode (default ``flagged``). Subgroup rows are written
+        in every mode.
     madcap_figsize : tuple of float, optional
         Figure size passed to :func:`plot_madcap_by_group`. When omitted,
         that function sizes each subgroup panel as a square.
@@ -940,6 +1109,20 @@ def evaluate_classifier_probability_quality(
     ``visits_df`` are skipped quietly. Skips quietly when no classifier block
     exists. Headline metrics are recorded under ``classifier_model_diagnostics``.
     Charts are skipped when ``charts="none"``.
+
+    For every MADCAP grouping whose column is on ``visits_df``, one row is
+    written per prediction time and subgroup, with
+    ``component="subgroup_calibration"``, ``grouping`` (the column),
+    ``subgroup``, ``n_samples``, ``n_positive_cases``,
+    ``expected_positive_cases`` (sum of predicted probabilities) and
+    ``reliable`` (at least ``RELIABILITY_MIN_POSITIVE_CASES`` positive cases).
+    They use the same snapshots, calibrated pipeline and subgroup labels as
+    the MADCAP-by-group charts, so the numbers match the charts. Snapshots
+    with an unknown or missing subgroup are left out, as in the charts, so
+    subgroup counts add up to the flow total only when every subgroup is
+    known. Every model needs a fitted pipeline, and ``visits_df`` needs a
+    ``prediction_time`` column, whenever a grouping column is present;
+    otherwise a ``ValueError`` is raised before any chart is drawn.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.classifier_by_flow.get(target.flow_name)
@@ -958,6 +1141,17 @@ def evaluate_classifier_probability_quality(
 
     eval_split = inputs.eval_split
     wrote_charts = False
+    groupings = resolve_madcap_groupings(block.get("madcap_groupings"))
+    # Computed before any chart is drawn, so a model that cannot predict fails
+    # before plotting starts.
+    subgroup_rows = _subgroup_calibration_rows(
+        target,
+        models,
+        base_name=_classifier_base_name(block),
+        visits=visits,
+        label_col=label_col,
+        groupings=groupings,
+    )
 
     if chart_mode != "none":
         wrote_charts = True
@@ -987,7 +1181,6 @@ def evaluate_classifier_probability_quality(
             show=False,
         )
         plt.close("all")
-        groupings = resolve_madcap_groupings(block.get("madcap_groupings"))
         multi_clock = len(models) > 1
         for grouping in groupings:
             if grouping.column not in visits.columns:
@@ -1048,6 +1241,9 @@ def evaluate_classifier_probability_quality(
         row["skip_reason"] = SKIP_CHARTS_DISABLED
     collector.add_row(row)
 
+    for subgroup_row in subgroup_rows:
+        collector.add_row(subgroup_row)
+
 
 def _benchmark_p_bar_by_prediction_time(
     inputs: EvaluationInputs,
@@ -1073,6 +1269,81 @@ def _benchmark_p_bar_by_prediction_time(
     )
 
 
+SERVICE_RATE_PREFIX = "rpit_cvm_service_rate"
+
+
+def _service_rate_benchmark_fields(
+    series_dict: Mapping[Any, Mapping[str, Any]],
+    *,
+    rate: float,
+    target: EvaluationTarget,
+    prediction_time: Tuple[int, int],
+    observation_frame: pd.DataFrame,
+    model_mean_w2: float,
+    seed: Optional[int],
+) -> Dict[str, Any]:
+    """Score ``Binomial(n, rate)`` per snapshot, with ``n`` the cohort size.
+
+    Parameters
+    ----------
+    series_dict : mapping
+        ``snapshot`` → normalised leaf for one service and prediction time,
+        with ``agg_observed`` already recomputed.
+    rate : float
+        Registered benchmark rate for this service and prediction time.
+    target : EvaluationTarget
+        Distribution target (gives the observation mode and component).
+    prediction_time : tuple of int
+        ``(hour, minute)`` of the prediction moment.
+    observation_frame : pandas.DataFrame
+        Frame used for observed counts on this service.
+    model_mean_w2 : float
+        Mean W² of the model on the same snapshots.
+    seed : int, optional
+        Seed for the randomised PIT draws.
+
+    Returns
+    -------
+    dict
+        ``rpit_cvm_service_rate_*`` fields, ``rpit_cvm_service_rate_w2_reduction``
+        and ``rpit_cvm_service_rate_p``. Empty when there are too few snapshots
+        to score.
+    """
+    observation_mode = _require_observation_mode(target)
+    frame_key = observation_context_frame_key(observation_mode)
+    frame_kwargs: Dict[str, Any] = {frame_key: observation_frame}
+    if frame_key == "inpatient_visits":
+        frame_kwargs["admission_type"] = (
+            admission_type_filter_for_distribution_component(target.component)
+        )
+    bench_dict: Dict[Any, Dict[str, Any]] = {}
+    for snap, leaf in series_dict.items():
+        if not isinstance(leaf, Mapping):
+            continue
+        n = count_cohort_size(
+            observation_mode,
+            snapshot_date=_coerce_snapshot_date(snap),
+            prediction_time=prediction_time,
+            **frame_kwargs,
+        )
+        if n is None:
+            continue
+        bench_dict[snap] = {
+            "agg_predicted": {"agg_proba": binomial_pmf_from_n_p(n, rate)},
+            "agg_observed": leaf.get("agg_observed", 0),
+        }
+    result = rpit_cvm_calibration_score(bench_dict, seed=seed)
+    if result is None:
+        return {}
+    return {
+        **rpit_cvm_result_to_scalar_fields(
+            result, prefix=SERVICE_RATE_PREFIX, seed=seed
+        ),
+        f"{SERVICE_RATE_PREFIX}_w2_reduction": result.mean_w2 - model_mean_w2,
+        f"{SERVICE_RATE_PREFIX}_p": rate,
+    }
+
+
 def evaluate_distribution(
     inputs: EvaluationInputs,
     target: EvaluationTarget,
@@ -1080,6 +1351,7 @@ def evaluate_distribution(
     distributions_dir: Path,
     collector: ScalarsCollector,
     charts: ChartMode | str = DEFAULT_CHART_MODE,
+    seed: Optional[int] = None,
 ) -> None:
     """Plot EPUDD and rPIT+CvM calibration per active service and prediction time.
 
@@ -1096,9 +1368,19 @@ def evaluate_distribution(
         `merge_service_summary_slice` aggregate for the slice.
     charts : {``none``, ``flagged``, ``all``}, optional
         Chart emission mode (default ``flagged``).
+    seed : int, optional
+        Seed for the randomised PIT draws. Every rPIT + CvM score on a row
+        uses it, and it is recorded in the ``rpit_cvm_*_seed`` fields. When
+        omitted, draws are not reproducible and the fields are null.
 
     Notes
     -----
+    Every row has ``observed_total`` and ``expected_total``: the sums over
+    the snapshot dates of the observed counts and of the predicted means.
+    Prediction windows can overlap, so adding totals across prediction times
+    can count a patient more than once. Use them for shares, not for patient
+    numbers.
+
     Inactive services skip evaluation (`skip_reason: inactive_service`).
     rPIT scalars require at least ``MIN_DISTRIBUTION_SNAPSHOTS`` leaves.
     Chart panels require Gate A (``CHART_GATE_A_MIN_OBSERVATIONS``, ~30);
@@ -1107,6 +1389,22 @@ def evaluate_distribution(
     emitted only when ``observation_mode`` supports a benchmark cohort and
     ``add_distribution_benchmark_cohort`` registered the matching eval-split
     frame (not for yet-to-arrive ``arrived_in_window`` modes).
+
+    When ``add_distribution_benchmark_rates`` registered a rate for the
+    service and prediction time, the row also has ``rpit_cvm_service_rate_*``
+    fields: ``Binomial(n, rate)`` scored against the same observed counts,
+    where ``n`` is the snapshot cohort from the observation frame (everyone in
+    ED for ED current; the service's inpatients, filtered by admission type,
+    for departures). ``rpit_cvm_service_rate_w2_reduction`` is benchmark minus
+    model W², and ``rpit_cvm_service_rate_p`` is the rate. Services without a
+    rate get no such fields. Registering rates for a target with no fixed
+    cohort (arrival modes) raises ``ValueError``.
+
+    ``chart_flagged`` comes from ``distribution_chart_flagged``: when the row
+    has a service-rate benchmark, it is set only when the model does worse
+    than that benchmark; otherwise it is set when ``rpit_cvm_mean_w2`` is at
+    least ``CHART_ABS_W2_FLAG_THRESHOLD``. The hospital-wide and alternative
+    PMF reductions are reported but do not set it.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.distribution_by_flow.get(target.flow_name)
@@ -1116,6 +1414,16 @@ def evaluate_distribution(
     model_name: str = str(block.get("model_name") or "admissions")
     prediction_dict = inputs.prediction_dict
     p_bar_by_pt = _benchmark_p_bar_by_prediction_time(inputs, target)
+    service_rates = inputs.distribution_benchmark_rates.get(target.flow_name, {})
+    if service_rates and (
+        benchmark_cohort_key_for_observation_mode(_require_observation_mode(target))
+        is None
+    ):
+        raise ValueError(
+            f"Benchmark rates are registered for flow {target.flow_name!r}, but "
+            f"observation_mode={target.observation_mode!r} has no fixed cohort "
+            "to apply them to"
+        )
     if not prob_by_svc:
         collector.merge_service_summary_slice(
             f"{target.evaluation_mode}/{target.flow_name}/{target.component}",
@@ -1161,6 +1469,9 @@ def evaluate_distribution(
                 per_date, model_name, inputs.prediction_times
             )
             n_snapshots_inactive = len(flat_leaves)
+            inactive_prob_all = _build_prob_dist_dict_all_for_service(
+                per_date, model_name, inputs.prediction_times
+            )
             for pt in inputs.prediction_times:
                 h, mi = pt
                 collector.add_row(
@@ -1173,6 +1484,9 @@ def evaluate_distribution(
                         "charts_generated": False,
                         "skip_reason": SKIP_INACTIVE_SERVICE,
                         "n_snapshots": n_snapshots_inactive,
+                        **_distribution_totals(
+                            inactive_prob_all.get(get_model_key(model_name, pt)) or {}
+                        ),
                         "reliable": False,
                     }
                 )
@@ -1200,6 +1514,7 @@ def evaluate_distribution(
                 "prediction_time": [h, mi],
                 "model_name": model_name,
                 "n_snapshots": n_snap,
+                **_distribution_totals(series_dict),
             }
             if n_snap < MIN_DISTRIBUTION_SNAPSHOTS:
                 pending_rows.append(
@@ -1212,14 +1527,14 @@ def evaluate_distribution(
                 )
                 continue
 
-            pf_result = rpit_cvm_calibration_score(series_dict)
+            pf_result = rpit_cvm_calibration_score(series_dict, seed=seed)
             row: Dict[str, Any] = {
                 **base_row,
                 "reliable": sample_ok,
                 "_sample_ok": sample_ok,
             }
             if pf_result is not None:
-                row.update(rpit_cvm_result_to_scalar_fields(pf_result, seed=None))
+                row.update(rpit_cvm_result_to_scalar_fields(pf_result, seed=seed))
 
             if p_bar_by_pt is not None:
                 p_bar = p_bar_by_pt.get(pt)
@@ -1227,11 +1542,11 @@ def evaluate_distribution(
                     bench_dict = build_benchmark_prob_dist_dict(
                         series_dict, p_bar=p_bar
                     )
-                    bm_result = rpit_cvm_calibration_score(bench_dict)
+                    bm_result = rpit_cvm_calibration_score(bench_dict, seed=seed)
                     if bm_result is not None and pf_result is not None:
                         row.update(
                             rpit_cvm_result_to_scalar_fields(
-                                bm_result, prefix="rpit_cvm_benchmark", seed=None
+                                bm_result, prefix="rpit_cvm_benchmark", seed=seed
                             )
                         )
                         row.update(
@@ -1243,6 +1558,20 @@ def evaluate_distribution(
                             }
                         )
 
+            service_rate = service_rates.get(str(service), {}).get(pt)
+            if service_rate is not None and pf_result is not None:
+                row.update(
+                    _service_rate_benchmark_fields(
+                        series_dict,
+                        rate=service_rate,
+                        target=target,
+                        prediction_time=pt,
+                        observation_frame=observation_frame,
+                        model_mean_w2=pf_result.mean_w2,
+                        seed=seed,
+                    )
+                )
+
             alt_by_kind = inputs.distribution_benchmark_pmfs.get(target.flow_name, {})
             for benchmark_kind, alt_prob_by_svc in alt_by_kind.items():
                 alt_per_date = alt_prob_by_svc.get(str(service))
@@ -1252,13 +1581,13 @@ def evaluate_distribution(
                     alt_per_date, model_name, inputs.prediction_times
                 )
                 alt_series_dict = alt_prob_all.get(mk) or {}
-                alt_result = rpit_cvm_calibration_score(alt_series_dict)
+                alt_result = rpit_cvm_calibration_score(alt_series_dict, seed=seed)
                 if alt_result is None or pf_result is None:
                     continue
                 prefix = f"rpit_cvm_{benchmark_kind}"
                 row.update(
                     rpit_cvm_result_to_scalar_fields(
-                        alt_result, prefix=prefix, seed=None
+                        alt_result, prefix=prefix, seed=seed
                     )
                 )
                 row.update(
@@ -1334,6 +1663,50 @@ def evaluate_distribution(
     )
 
 
+def _arrival_poisson_prob_dist_dict(
+    counts: Sequence[Tuple[float, float]],
+    snapshot_dates: Sequence[date],
+) -> Dict[date, Dict[str, Any]]:
+    """Pair each date's observed arrivals with ``Poisson(expected)``.
+
+    Under the arrival model, counts in each rate interval are independent
+    Poisson, so the window total is Poisson with mean equal to the summed
+    rates. The support is extended to cover the observed count.
+
+    Parameters
+    ----------
+    counts : sequence of tuple of float
+        ``(observed, expected)`` per snapshot date, from
+        ``_arrival_counts_for_clock``.
+    snapshot_dates : sequence of datetime.date
+        Dates aligned with ``counts``.
+
+    Returns
+    -------
+    dict
+        ``snapshot_date`` → leaf with ``agg_predicted`` and ``agg_observed``,
+        ready for ``rpit_cvm_calibration_score``.
+    """
+    out: Dict[date, Dict[str, Any]] = {}
+    for snapshot_date, (observed, expected) in zip(snapshot_dates, counts):
+        observed_int = int(round(observed))
+        out[snapshot_date] = {
+            "agg_predicted": {
+                "agg_proba": poisson_pmf_covering(expected, observed_int)
+            },
+            "agg_observed": observed_int,
+        }
+    return out
+
+
+def _arrival_totals(counts: Sequence[Tuple[float, float]]) -> Dict[str, Any]:
+    """Return ``observed_total`` and ``expected_total`` over snapshot dates."""
+    return {
+        "observed_total": int(round(sum(observed for observed, _ in counts))),
+        "expected_total": float(sum(expected for _, expected in counts)),
+    }
+
+
 def evaluate_arrival_deltas(
     inputs: EvaluationInputs,
     target: EvaluationTarget,
@@ -1341,6 +1714,7 @@ def evaluate_arrival_deltas(
     arrivals_dir: Path,
     collector: ScalarsCollector,
     charts: ChartMode | str = DEFAULT_CHART_MODE,
+    seed: Optional[int] = None,
 ) -> None:
     """Plot observed-vs-expected arrival deltas per service (clocks as panels).
 
@@ -1358,6 +1732,9 @@ def evaluate_arrival_deltas(
     charts : {``none``, ``flagged``, ``all``}, optional
         Chart emission mode (default ``flagged``). Arrival figures are not
         flagged in v1 — they emit only under ``charts="all"`` (still Gate A/B).
+    seed : int, optional
+        Seed for the randomised PIT draws, recorded in ``rpit_cvm_seed``.
+        When omitted, draws are not reproducible and the field is null.
 
     Notes
     -----
@@ -1365,6 +1742,21 @@ def evaluate_arrival_deltas(
     block. Inactive services (no arrivals on snapshot dates) skip plots. Writes
     one PNG per service that passes Gate A when ``charts="all"``. Uses
     `patientflow.viz.observed_against_expected.plot_arrival_deltas`.
+
+    Each active row has ``observed_total`` and ``expected_total``: arrivals in
+    the window summed over the snapshot dates, and the summed arrival rates
+    over the same dates. Their difference is the sum of the plotted deltas.
+    Prediction windows can overlap, so adding totals across prediction times
+    can count an arrival more than once. Inactive rows have
+    ``observed_total = 0`` and, when a predictor is registered for the
+    service, the model's ``expected_total``.
+
+    Active rows also have ``rpit_cvm_*`` fields. Each date's observed count is
+    scored against ``Poisson(expected)``, using the same rates as the
+    histogram (weekday rates when the predictor has them). This tests the
+    arrival rates and the Poisson assumption. It does not test the
+    aspirational curve or the predicted number of beds. ``chart_flagged``
+    stays false.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.arrival_by_flow.get(target.flow_name)
@@ -1383,11 +1775,40 @@ def evaluate_arrival_deltas(
     inactive_names: List[str] = []
     active = 0
 
+    def _counts_for(
+        svc: Any, frame: pd.DataFrame, pt: Tuple[int, int]
+    ) -> List[Tuple[float, float]]:
+        model, filter_key, _ = _resolve_arrival_rate_baseline(
+            predictors.get(svc),
+            None,
+            yta_iv,
+            filter_keys.get(svc),
+            caller_name="evaluate_arrival_deltas",
+        )
+        return _arrival_counts_for_clock(
+            frame,
+            pt,
+            list(snap_dates),
+            prediction_dict[pt],
+            yta_iv,
+            arrival_rate_model=model,
+            filter_key=filter_key,
+            strict_prediction_date=bool(strict_map.get(svc, False)),
+        )
+
     for svc, df in by_svc.items():
         if _service_is_inactive_arrival(df, snap_dates):
             inactive_names.append(str(svc))
+            has_predictor = predictors.get(svc) is not None
             for pt in inputs.prediction_times:
                 h, mi = pt
+                if has_predictor:
+                    empty = pd.DataFrame(
+                        {"arrival_datetime": pd.to_datetime([], utc=True)}
+                    )
+                    totals = _arrival_totals(_counts_for(svc, empty, pt))
+                else:
+                    totals = {"observed_total": 0, "expected_total": None}
                 collector.add_row(
                     {
                         **scalar_target_fields(target),
@@ -1398,6 +1819,7 @@ def evaluate_arrival_deltas(
                         "charts_generated": False,
                         "skip_reason": SKIP_INACTIVE_SERVICE,
                         "n_histogram_days": n_histogram_days,
+                        **totals,
                         "reliable": False,
                         "chart_flagged": False,
                     }
@@ -1405,6 +1827,16 @@ def evaluate_arrival_deltas(
             continue
 
         active += 1
+        scores_by_pt: Dict[Tuple[int, int], Dict[str, Any]] = {}
+        for pt in inputs.prediction_times:
+            counts = _counts_for(svc, df, pt)
+            fields = _arrival_totals(counts)
+            result = rpit_cvm_calibration_score(
+                _arrival_poisson_prob_dist_dict(counts, snap_dates), seed=seed
+            )
+            if result is not None:
+                fields.update(rpit_cvm_result_to_scalar_fields(result, seed=seed))
+            scores_by_pt[pt] = fields
         # Arrivals: no Gate C flags in v1 → never write under charts="flagged".
         panel_sample_ok = [sample_ok] * len(inputs.prediction_times)
         panel_flagged = [False] * len(inputs.prediction_times)
@@ -1454,6 +1886,7 @@ def evaluate_arrival_deltas(
                     "prediction_time": [h, mi],
                     "model_name": "",
                     "n_histogram_days": n_histogram_days,
+                    **scores_by_pt[pt],
                     "reliable": sample_ok,
                     "chart_flagged": False,
                     **chart_fields,

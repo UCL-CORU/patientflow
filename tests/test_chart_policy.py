@@ -24,22 +24,44 @@ def test_normalize_chart_mode_rejects_unknown():
         normalize_chart_mode("sometimes")
 
 
-def test_distribution_chart_flagged_negative_reduction_wins():
+def test_distribution_chart_flagged_uses_service_rate_reduction():
     assert distribution_chart_flagged(
         {
             "rpit_cvm_mean_w2": 0.05,
-            "rpit_cvm_w2_reduction": -0.01,
+            "rpit_cvm_service_rate_w2_reduction": -0.01,
         }
     )
     assert not distribution_chart_flagged(
         {
             "rpit_cvm_mean_w2": 5.0,
+            "rpit_cvm_service_rate_w2_reduction": 0.5,
+        }
+    )
+
+
+def test_distribution_chart_flagged_ignores_hospital_wide_benchmark():
+    # Loses to the hospital-wide benchmark but beats the service rate.
+    assert not distribution_chart_flagged(
+        {
+            "rpit_cvm_mean_w2": 0.05,
+            "rpit_cvm_w2_reduction": -0.01,
+            "rpit_cvm_specialty_proportions_w2_reduction": -0.01,
+            "rpit_cvm_service_rate_w2_reduction": 0.2,
+        }
+    )
+    # No service rate: the hospital-wide reduction does not fall back in.
+    assert not distribution_chart_flagged(
+        {"rpit_cvm_mean_w2": 0.05, "rpit_cvm_w2_reduction": -0.01}
+    )
+    assert distribution_chart_flagged(
+        {
+            "rpit_cvm_mean_w2": CHART_ABS_W2_FLAG_THRESHOLD,
             "rpit_cvm_w2_reduction": 0.5,
         }
     )
 
 
-def test_distribution_chart_flagged_absolute_fallback_when_no_reduction():
+def test_distribution_chart_flagged_absolute_fallback_when_no_service_rate():
     assert not distribution_chart_flagged(
         {"rpit_cvm_mean_w2": CHART_ABS_W2_FLAG_THRESHOLD - 0.01}
     )

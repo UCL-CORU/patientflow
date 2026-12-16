@@ -635,8 +635,70 @@ def _final_arrival_deltas_for_clock(
 ) -> List[float]:
     """Return final (observed − expected) arrival deltas for every snapshot date.
 
-    Quiet days with no arrivals still contribute ``0 − expected_total``. Dates
-    are only omitted when they cannot be prepared for the cohort.
+    Quiet days with no arrivals still contribute ``0 − expected_total``. See
+    ``_arrival_counts_for_clock`` for the counts behind each delta.
+    """
+    counts = _arrival_counts_for_clock(
+        df,
+        prediction_time,
+        snapshot_dates,
+        prediction_window,
+        yta_time_interval,
+        arrival_rate_model=arrival_rate_model,
+        filter_key=filter_key,
+        strict_prediction_date=strict_prediction_date,
+        arrival_datetime_col=arrival_datetime_col,
+    )
+    return [observed - expected for observed, expected in counts]
+
+
+def _arrival_counts_for_clock(
+    df,
+    prediction_time: PredictionTime,
+    snapshot_dates,
+    prediction_window: timedelta,
+    yta_time_interval: timedelta,
+    *,
+    arrival_rate_model=None,
+    filter_key: Optional[str] = None,
+    strict_prediction_date: bool = False,
+    arrival_datetime_col: str = "arrival_datetime",
+) -> List[Tuple[float, float]]:
+    """Return ``(observed, expected)`` arrivals in the window for each snapshot date.
+
+    Observed counts arrivals after the prediction moment and up to the end of
+    the window. Expected is the sum of the arrival rates over the window: the
+    model's weekday rates when ``arrival_rate_model`` has them, its pooled
+    rates otherwise, or rates pooled from ``df`` when no model is given. Pairs
+    follow the order of ``snapshot_dates``; quiet days give ``(0.0, expected)``.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Arrivals, with ``arrival_datetime_col`` as a column or as the index.
+    prediction_time : tuple of int
+        ``(hour, minute)`` of the prediction moment.
+    snapshot_dates : sequence of datetime.date
+        Dates to count.
+    prediction_window : timedelta
+        Length of the window after the prediction moment.
+    yta_time_interval : timedelta
+        Rate grid. Used only when rates are pooled from ``df``.
+    arrival_rate_model : IncomingAdmissionPredictor, optional
+        Fitted model whose stored rates give the expected counts.
+    filter_key : str, optional
+        ``weights`` key of ``arrival_rate_model`` to read. Required when the
+        model has more than one key.
+    strict_prediction_date : bool, default=False
+        Raise instead of falling back to pooled model rates when the model
+        has no weekday rates.
+    arrival_datetime_col : str, default="arrival_datetime"
+        Arrival timestamp column or index name.
+
+    Returns
+    -------
+    list of tuple of float
+        One ``(observed, expected)`` pair per snapshot date.
     """
     if arrival_rate_model is not None:
         resolved_filter_key = _resolve_predictor_filter_key(
@@ -646,7 +708,7 @@ def _final_arrival_deltas_for_clock(
         resolved_filter_key = None
 
     prediction_time_obj, _ = _prepare_common_values(prediction_time)
-    final_deltas: List[float] = []
+    counts: List[Tuple[float, float]] = []
 
     for snapshot_date in snapshot_dates:
         df_copy, snapshot_datetime, _, _ = _prepare_arrival_data(
@@ -679,9 +741,9 @@ def _final_arrival_deltas_for_clock(
             )
 
         expected_total = float(sum(mean_arrival_rates.values()))
-        final_deltas.append(actual_total - expected_total)
+        counts.append((actual_total, expected_total))
 
-    return final_deltas
+    return counts
 
 
 def _symmetric_integer_delta_limits(

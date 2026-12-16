@@ -326,6 +326,51 @@ def _plot_madcap_subplot(predict_proba, label, _prediction_time, ax):
     ax.tick_params(axis="both", which="major", labelsize="x-small")
 
 
+def madcap_subgroup_labels(X: pd.DataFrame, grouping_var: str) -> pd.Series:
+    """Return the subgroup label of each snapshot, as MADCAP-by-group uses it.
+
+    ``age_group`` and ``age_on_arrival`` are mapped to age categories with
+    ``classify_age``. Any other column is used as it is.
+
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        Snapshots from ``prepare_patient_snapshots``.
+    grouping_var : str
+        Column defining the subgroups.
+
+    Returns
+    -------
+    pandas.Series
+        Subgroup labels aligned with ``X``. Unknown or missing values are
+        dropped later by ``known_madcap_subgroup_mask``.
+    """
+    if grouping_var in ("age_group", "age_on_arrival"):
+        return X[grouping_var].apply(classify_age)
+    return X[grouping_var]
+
+
+def known_madcap_subgroup_mask(group: pd.Series) -> np.ndarray:
+    """Return a boolean mask of snapshots whose subgroup is known.
+
+    Values equal to ``"unknown"`` and missing values are excluded, as in the
+    MADCAP-by-group plots.
+
+    Parameters
+    ----------
+    group : pandas.Series
+        Subgroup labels from ``madcap_subgroup_labels``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Boolean array aligned with ``group``.
+    """
+    mask_known = group.ne("unknown") & group.notna()
+    # A NumPy boolean array indexes safely even with nullable dtypes
+    return mask_known.to_numpy(dtype=bool, na_value=False)
+
+
 def _plot_madcap_by_group_single(
     predict_proba,
     label,
@@ -395,9 +440,7 @@ def _plot_madcap_by_group_single(
     """
     # Remove those with unknown or missing group values
     group_series = pd.Series(group)
-    mask_known = group_series.ne("unknown") & group_series.notna()
-    # Use a NumPy boolean array for safe indexing even with nullable dtypes
-    mask_known_np = mask_known.to_numpy(dtype=bool, na_value=False)
+    mask_known_np = known_madcap_subgroup_mask(group_series)
 
     predict_proba = np.asarray(predict_proba)[mask_known_np]
     label = np.asarray(label)[mask_known_np]
@@ -598,13 +641,7 @@ def plot_madcap_by_group(
             X_test = add_missing_columns(pipeline, X_test)
         predict_proba = pipeline.predict_proba(X_test)[:, 1]
 
-        # Apply classification based on the grouping variable
-        if grouping_var == "age_group":
-            group = X_test["age_group"].apply(classify_age)
-        elif grouping_var == "age_on_arrival":
-            group = X_test["age_on_arrival"].apply(classify_age)
-        else:
-            group = X_test[grouping_var]
+        group = madcap_subgroup_labels(X_test, grouping_var)
 
         fig = _plot_madcap_by_group_single(
             predict_proba,

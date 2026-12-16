@@ -82,8 +82,17 @@ distributions and Pearson X² for transition matrices.
 
 ### `classifier_probability_quality`
 
-Chart bookkeeping only (no metrics on the row). If `charts_generated`, review
-the discrimination/MADCAP/calibration PNGs under `classifiers/{flow}/`.
+The flow-level row is chart bookkeeping only (no metrics). If
+`charts_generated`, review the discrimination/MADCAP/calibration PNGs under
+`classifiers/{flow}/`.
+
+Rows with `component: subgroup_calibration` give one row per prediction time,
+MADCAP grouping (`grouping`, the column) and `subgroup`: `n_samples`,
+`n_positive_cases`, `expected_positive_cases` (sum of predicted
+probabilities) and `reliable` (>= 30 positive cases). They match the
+MADCAP-by-group charts. Compare `expected_positive_cases` with
+`n_positive_cases` to report bias by subgroup; snapshots with an unknown
+subgroup are left out, as in the charts.
 
 ### `distribution` (one row per service x prediction time)
 
@@ -92,27 +101,44 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
 - `rpit_cvm_mean_w2` - model calibration (lower is better; under perfect
   calibration the CvM statistic averages ~0.17, so values near that are good
   and values >= 1.0 warrant a look).
-- `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline;
+- `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline with one hospital-wide
+  rate from the evaluation split; `rpit_cvm_service_rate_*` - Binomial(n,
+  rate) with each service's own training-period rate (`_p` is the rate);
   `rpit_cvm_specialty_proportions_*` - a training-mix baseline (when present).
+  The service-rate benchmark is the stronger one to beat, and the only one
+  that sets `chart_flagged`.
+- `observed_total` / `expected_total` - observed count and predicted mean,
+  summed over snapshot dates. Use them to tell busy services from quiet ones.
+  Windows overlap, so don't add them across prediction times as patient
+  numbers.
+- `rpit_cvm_*_seed` - the seed behind the randomised PIT draws; null means W²
+  may differ slightly between runs.
 - **`*_w2_reduction` fields are the key triage signal**: benchmark W² minus
   model W². Positive = model beats that baseline; **negative = model is worse
-  than the baseline - always report these**.
+  than the baseline - always report these**. Only
+  `rpit_cvm_service_rate_w2_reduction` drives `chart_flagged`; a negative
+  hospital-wide or specialty-proportions reduction is still worth reporting,
+  but it will not have produced a chart.
 - `reliable` = `n_snapshots >= 30`. Note unreliable rows but don't over-read
   their W² values.
-- Benchmarks only exist where a benchmark cohort was registered for that flow.
-  Without reductions, fall back to absolute `rpit_cvm_mean_w2 >= 1.0` as the
-  concern threshold.
+- Benchmarks only exist where a benchmark cohort or rate was registered for
+  that flow. Without a service rate, `chart_flagged` uses the absolute
+  `rpit_cvm_mean_w2 >= 1.0` threshold.
 
 Rank distribution problems by: negative reduction first (most negative =
 worst), then high absolute W² among reliable rows.
 
 ### `arrival_deltas`
 
-Rows carry only identity + `reliable` + `charts_generated` - **there are no
-quality scalars for arrivals**. Assessment requires the PNGs (histograms of
-observed-minus-expected arrivals per clock). If the charts are absent (normal
-under `flagged` mode), state that arrivals were not visually reviewed and
-suggest rerunning with `--charts all` if needed.
+Rows carry `observed_total` and `expected_total` (arrivals in the window and
+summed arrival rates over the snapshot dates) and `rpit_cvm_*` fields: each
+date's count scored against Poisson(summed rates). W² tests the arrival rates
+and the Poisson assumption, not the aspirational curve or bed numbers. There
+is no benchmark, so use the absolute `rpit_cvm_mean_w2 >= 1.0` threshold, and
+`observed_total - expected_total` for the direction of any bias.
+`chart_flagged` is always false. Runs made before these fields existed have
+only identity + `reliable` + `charts_generated`; for those, assessment needs
+the PNGs, which are absent under `flagged` mode.
 
 ### `transition_matrix`
 
@@ -129,8 +155,10 @@ The `charts` mode controls PNG emission, gated by:
 
 - **Gate A** (sample): >= 30 observations to draw a panel.
 - **Gate B** (inactive): nothing to plot -> `skip_reason: inactive_service`.
-- **Gate C** (flagged, distributions only): any `*_w2_reduction < 0`, else
-  `rpit_cvm_mean_w2 >= 1.0`.
+- **Gate C** (flagged, distributions only):
+  `rpit_cvm_service_rate_w2_reduction < 0` when the row has a service rate,
+  else `rpit_cvm_mean_w2 >= 1.0`. Runs made before this rule flagged on any
+  `*_w2_reduction < 0`.
 
 | Mode                | What a missing/present PNG means                                                                                                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
