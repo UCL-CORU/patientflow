@@ -441,6 +441,16 @@ def _classifier_eval_visits(
     return pd.DataFrame(rows)
 
 
+def _grouped_eval_visits(
+    prediction_times: list[tuple[int, int]], **groups: list[str]
+) -> pd.DataFrame:
+    """Return ``_classifier_eval_visits`` with grouping columns cycled over rows."""
+    visits = _classifier_eval_visits(prediction_times)
+    for column, values in groups.items():
+        visits[column] = [values[i % len(values)] for i in range(len(visits))]
+    return visits
+
+
 def _classifier_model_diagnostics_target() -> EvaluationTarget:
     return EvaluationTarget(
         flow_name="ed_admissions_cls",
@@ -676,12 +686,8 @@ def test_evaluate_classifier_probability_quality_madcap_groupings(
     )
     monkeypatch.setattr("patientflow.evaluate.handlers.plot_calibration", _noop_plot)
 
-    visits = pd.DataFrame(
-        {
-            "is_admitted": [0, 1, 0, 1],
-            "age_group": ["18-24", "65-74", "18-24", "65-74"],
-            "ethnicity": ["GroupA", "GroupB", "GroupA", "GroupB"],
-        }
+    visits = _grouped_eval_visits(
+        [(6, 0)], age_group=["18-24", "65-74"], ethnicity=["GroupA", "GroupB"]
     )
     groupings = [
         MadcapGrouping("age_group", "Age group", "madcap_by_age"),
@@ -697,7 +703,7 @@ def test_evaluate_classifier_probability_quality_madcap_groupings(
         )
         .add_classifier(
             target.flow_name,
-            [_minimal_trained_classifier((6, 0))],
+            [_fitted_trained_classifier((6, 0))],
             visits,
             "is_admitted",
             madcap_groupings=groupings,
@@ -741,7 +747,7 @@ def test_evaluate_classifier_probability_quality_default_age_madcap(
     )
     monkeypatch.setattr("patientflow.evaluate.handlers.plot_calibration", _noop_plot)
 
-    visits = pd.DataFrame({"is_admitted": [0, 1], "age_group": ["18-24", "65-74"]})
+    visits = _grouped_eval_visits([(6, 0)], age_group=["18-24", "65-74"])
     target = _classifier_probability_quality_target()
     # Omit madcap_groupings key (legacy block shape) — handler should still default.
     inputs = EvaluationInputs(
@@ -751,7 +757,7 @@ def test_evaluate_classifier_probability_quality_default_age_madcap(
         eval_split="valid",
         classifier_by_flow={
             target.flow_name: {
-                "trained_models": [_minimal_trained_classifier()],
+                "trained_models": [_fitted_trained_classifier()],
                 "visits_df": visits,
                 "label_col": "is_admitted",
                 "model_name": "admissions",
@@ -787,12 +793,8 @@ def test_evaluate_classifier_probability_quality_multi_clock_filenames(
     )
     monkeypatch.setattr("patientflow.evaluate.handlers.plot_calibration", _noop_plot)
 
-    visits = pd.DataFrame(
-        {
-            "is_admitted": [0, 1],
-            "age_group": ["18-24", "65-74"],
-            "ethnicity": ["A", "B"],
-        }
+    visits = _grouped_eval_visits(
+        [(6, 0), (15, 30)], age_group=["18-24", "65-74"], ethnicity=["A", "B"]
     )
     target = _classifier_probability_quality_target()
     inputs = (
@@ -803,8 +805,8 @@ def test_evaluate_classifier_probability_quality_multi_clock_filenames(
         .add_classifier(
             target.flow_name,
             [
-                _minimal_trained_classifier((6, 0)),
-                _minimal_trained_classifier((15, 30)),
+                _fitted_trained_classifier((6, 0)),
+                _fitted_trained_classifier((15, 30)),
             ],
             visits,
             "is_admitted",
@@ -847,7 +849,7 @@ def test_evaluate_classifier_probability_quality_passes_madcap_figsize(
     )
     monkeypatch.setattr("patientflow.evaluate.handlers.plot_calibration", _noop_plot)
 
-    visits = pd.DataFrame({"is_admitted": [0, 1], "age_group": ["18-24", "65-74"]})
+    visits = _grouped_eval_visits([(6, 0)], age_group=["18-24", "65-74"])
     target = _classifier_probability_quality_target()
     inputs = (
         EvaluationInputsBuilder(
@@ -857,7 +859,7 @@ def test_evaluate_classifier_probability_quality_passes_madcap_figsize(
         )
         .add_classifier(
             target.flow_name,
-            [_minimal_trained_classifier((6, 0))],
+            [_fitted_trained_classifier((6, 0))],
             visits,
             "is_admitted",
         )

@@ -105,7 +105,8 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
   rate from the evaluation split; `rpit_cvm_service_rate_*` - Binomial(n,
   rate) with each service's own training-period rate (`_p` is the rate);
   `rpit_cvm_specialty_proportions_*` - a training-mix baseline (when present).
-  The service-rate benchmark is the stronger one to beat.
+  The service-rate benchmark is the stronger one to beat, and the only one
+  that sets `chart_flagged`.
 - `observed_total` / `expected_total` - observed count and predicted mean,
   summed over snapshot dates. Use them to tell busy services from quiet ones.
   Windows overlap, so don't add them across prediction times as patient
@@ -114,12 +115,15 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
   may differ slightly between runs.
 - **`*_w2_reduction` fields are the key triage signal**: benchmark W² minus
   model W². Positive = model beats that baseline; **negative = model is worse
-  than the baseline - always report these**.
+  than the baseline - always report these**. Only
+  `rpit_cvm_service_rate_w2_reduction` drives `chart_flagged`; a negative
+  hospital-wide or specialty-proportions reduction is still worth reporting,
+  but it will not have produced a chart.
 - `reliable` = `n_snapshots >= 30`. Note unreliable rows but don't over-read
   their W² values.
-- Benchmarks only exist where a benchmark cohort was registered for that flow.
-  Without reductions, fall back to absolute `rpit_cvm_mean_w2 >= 1.0` as the
-  concern threshold.
+- Benchmarks only exist where a benchmark cohort or rate was registered for
+  that flow. Without a service rate, `chart_flagged` uses the absolute
+  `rpit_cvm_mean_w2 >= 1.0` threshold.
 
 Rank distribution problems by: negative reduction first (most negative =
 worst), then high absolute W² among reliable rows.
@@ -151,8 +155,10 @@ The `charts` mode controls PNG emission, gated by:
 
 - **Gate A** (sample): >= 30 observations to draw a panel.
 - **Gate B** (inactive): nothing to plot -> `skip_reason: inactive_service`.
-- **Gate C** (flagged, distributions only): any `*_w2_reduction < 0`, else
-  `rpit_cvm_mean_w2 >= 1.0`.
+- **Gate C** (flagged, distributions only):
+  `rpit_cvm_service_rate_w2_reduction < 0` when the row has a service rate,
+  else `rpit_cvm_mean_w2 >= 1.0`. Runs made before this rule flagged on any
+  `*_w2_reduction < 0`.
 
 | Mode                | What a missing/present PNG means                                                                                                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

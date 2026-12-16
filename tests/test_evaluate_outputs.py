@@ -652,3 +652,51 @@ def test_subgroup_rows_leave_out_unknown_as_madcap_does(tmp_path: Path):
     assert sum(r["n_samples"] for r in rows) == int(
         (visits["ethnicity"] != "unknown").sum()
     )
+
+
+def _classifier_inputs(model, visits, groupings):
+    target = EvaluationTarget(
+        flow_name="admissions",
+        flow_type="admissions",
+        evaluation_mode="classifier_probability_quality",
+        component="admissions",
+        observation_mode="admitted_at_some_point",
+    )
+    inputs = (
+        _builder()
+        .add_classifier(
+            "admissions", [model], visits, "is_admitted", madcap_groupings=groupings
+        )
+        .with_evaluation_targets([target])
+        .build()
+    )
+    return inputs, target
+
+
+def test_subgroup_rows_fail_for_a_model_with_no_pipeline(tmp_path: Path):
+    model = _fitted_classifier()
+    model.pipeline = None
+    inputs, target = _classifier_inputs(
+        model, _classifier_visits(), [MadcapGrouping("sex", "Sex", "madcap_by_sex")]
+    )
+    with pytest.raises(ValueError, match="no pipeline"):
+        evaluate_classifier_probability_quality(
+            inputs, target, classifiers_dir=tmp_path, collector=ScalarsCollector()
+        )
+    # Fails before any chart is drawn.
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_subgroup_rows_fail_without_prediction_time(tmp_path: Path):
+    visits = _classifier_visits().drop(columns="prediction_time")
+    inputs, target = _classifier_inputs(
+        _fitted_classifier(), visits, [MadcapGrouping("sex", "Sex", "madcap_by_sex")]
+    )
+    with pytest.raises(ValueError, match="prediction_time"):
+        evaluate_classifier_probability_quality(
+            inputs,
+            target,
+            classifiers_dir=tmp_path,
+            collector=ScalarsCollector(),
+            charts="none",
+        )

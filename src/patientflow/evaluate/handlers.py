@@ -408,28 +408,31 @@ def _subgroup_calibration_rows(
         Binary label column in ``visits``.
     groupings : sequence of MadcapGrouping
         Groupings to report. Groupings whose column is not on ``visits`` are
-        skipped. No rows are written when ``visits`` has no
-        ``prediction_time`` column, and a model with no pipeline is skipped
-        with a warning.
+        skipped, as in the plots.
 
     Returns
     -------
     list of dict
         Scalar rows with ``component`` set to
         ``SUBGROUP_CALIBRATION_COMPONENT``.
+
+    Raises
+    ------
+    ValueError
+        If any grouping column is on ``visits`` but ``visits`` has no
+        ``prediction_time`` column, or a model has no fitted pipeline.
     """
     present = [g for g in groupings if g.column in visits.columns]
-    if not present or "prediction_time" not in visits.columns:
+    if not present:
         return []
+    if "prediction_time" not in visits.columns:
+        raise ValueError(
+            f"visits_df for {target.flow_name!r} has no 'prediction_time' "
+            "column; subgroup calibration rows need it to select each model's "
+            "snapshots."
+        )
     rows: List[Dict[str, Any]] = []
     for m in models:
-        if (m.calibrated_pipeline or m.pipeline) is None:
-            logger.warning(
-                "Skipping subgroup rows for %s at %s: model has no pipeline",
-                target.flow_name,
-                m.training_results.prediction_time,
-            )
-            continue
         predicted = _predict_on_clock_snapshots(m, visits, label_col)
         if predicted is None:
             continue
@@ -1117,7 +1120,9 @@ def evaluate_classifier_probability_quality(
     the MADCAP-by-group charts, so the numbers match the charts. Snapshots
     with an unknown or missing subgroup are left out, as in the charts, so
     subgroup counts add up to the flow total only when every subgroup is
-    known.
+    known. Every model needs a fitted pipeline, and ``visits_df`` needs a
+    ``prediction_time`` column, whenever a grouping column is present;
+    otherwise a ``ValueError`` is raised before any chart is drawn.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.classifier_by_flow.get(target.flow_name)
@@ -1137,6 +1142,16 @@ def evaluate_classifier_probability_quality(
     eval_split = inputs.eval_split
     wrote_charts = False
     groupings = resolve_madcap_groupings(block.get("madcap_groupings"))
+    # Computed before any chart is drawn, so a model that cannot predict fails
+    # before plotting starts.
+    subgroup_rows = _subgroup_calibration_rows(
+        target,
+        models,
+        base_name=_classifier_base_name(block),
+        visits=visits,
+        label_col=label_col,
+        groupings=groupings,
+    )
 
     if chart_mode != "none":
         wrote_charts = True
@@ -1226,14 +1241,7 @@ def evaluate_classifier_probability_quality(
         row["skip_reason"] = SKIP_CHARTS_DISABLED
     collector.add_row(row)
 
-    for subgroup_row in _subgroup_calibration_rows(
-        target,
-        models,
-        base_name=_classifier_base_name(block),
-        visits=visits,
-        label_col=label_col,
-        groupings=groupings,
-    ):
+    for subgroup_row in subgroup_rows:
         collector.add_row(subgroup_row)
 
 
@@ -1391,6 +1399,12 @@ def evaluate_distribution(
     model W², and ``rpit_cvm_service_rate_p`` is the rate. Services without a
     rate get no such fields. Registering rates for a target with no fixed
     cohort (arrival modes) raises ``ValueError``.
+
+    ``chart_flagged`` comes from ``distribution_chart_flagged``: when the row
+    has a service-rate benchmark, it is set only when the model does worse
+    than that benchmark; otherwise it is set when ``rpit_cvm_mean_w2`` is at
+    least ``CHART_ABS_W2_FLAG_THRESHOLD``. The hospital-wide and alternative
+    PMF reductions are reported but do not set it.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.distribution_by_flow.get(target.flow_name)

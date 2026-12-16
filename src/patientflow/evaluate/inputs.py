@@ -825,9 +825,10 @@ class EvaluationInputsBuilder:
         share of the service's inpatient snapshots that leave within the
         window. A service or prediction time with no rate gets no service-rate
         benchmark. The hospital-wide benchmark from
-        ``add_distribution_benchmark_cohort`` is unchanged. As with every
-        ``*_w2_reduction``, a negative ``rpit_cvm_service_rate_w2_reduction``
-        sets ``chart_flagged``.
+        ``add_distribution_benchmark_cohort`` is unchanged. A negative
+        ``rpit_cvm_service_rate_w2_reduction`` sets ``chart_flagged``; it is
+        the only reduction that does. Rows without a service rate are flagged
+        on absolute W² instead.
 
         Only applies to targets whose ``observation_mode`` has a fixed cohort
         (``admitted_at_some_point``, ``admitted_in_window`` or

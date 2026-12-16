@@ -14,6 +14,9 @@ from typing import Any, Literal, Mapping, Sequence
 
 from patientflow.evaluate.scalars import RELIABILITY_MIN_OBSERVATIONS_DISTRIBUTION
 
+# Reduction field that drives distribution drill-down (benchmark minus model W²).
+SERVICE_RATE_W2_REDUCTION_FIELD = "rpit_cvm_service_rate_w2_reduction"
+
 ChartMode = Literal["none", "flagged", "all"]
 
 DEFAULT_CHART_MODE: ChartMode = "flagged"
@@ -21,7 +24,7 @@ DEFAULT_CHART_MODE: ChartMode = "flagged"
 # Gate A: enough observations for a human to trust a panel visual.
 CHART_GATE_A_MIN_OBSERVATIONS: int = RELIABILITY_MIN_OBSERVATIONS_DISTRIBUTION
 
-# Absolute W² fallback when no ``*_w2_reduction`` fields are present on the row.
+# Absolute W² fallback when a row has no service-rate benchmark.
 CHART_ABS_W2_FLAG_THRESHOLD: float = 1.0
 
 SKIP_INACTIVE_SERVICE = "inactive_service"
@@ -60,17 +63,28 @@ def normalize_chart_mode(charts: str | ChartMode) -> ChartMode:
 def distribution_chart_flagged(row: Mapping[str, Any]) -> bool:
     """Return whether a distribution scalar row asks for chart drill-down.
 
-    Prefer relative signals: any present ``*_w2_reduction`` field that is
-    strictly negative (model worse than that benchmark). When no reduction
-    fields exist, fall back to ``rpit_cvm_mean_w2 >= CHART_ABS_W2_FLAG_THRESHOLD``.
+    When the row has a service-rate benchmark, it is flagged only if the model
+    does worse than that benchmark (``rpit_cvm_service_rate_w2_reduction``
+    strictly negative). Otherwise it is flagged when
+    ``rpit_cvm_mean_w2 >= CHART_ABS_W2_FLAG_THRESHOLD``.
+
+    Other ``*_w2_reduction`` fields, such as the hospital-wide
+    ``rpit_cvm_w2_reduction`` or those from alternative benchmark PMFs, are
+    reported for reference and do not affect the flag.
+
+    Parameters
+    ----------
+    row : mapping
+        A distribution scalar row.
+
+    Returns
+    -------
+    bool
+        ``True`` when the row should get a chart under ``charts="flagged"``.
     """
-    reductions = [
-        float(v)
-        for k, v in row.items()
-        if k.endswith("_w2_reduction") and v is not None
-    ]
-    if reductions:
-        return any(r < 0.0 for r in reductions)
+    reduction = row.get(SERVICE_RATE_W2_REDUCTION_FIELD)
+    if reduction is not None:
+        return float(reduction) < 0.0
     w2 = row.get("rpit_cvm_mean_w2")
     if w2 is None:
         return False
