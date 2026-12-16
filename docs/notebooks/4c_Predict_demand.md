@@ -564,7 +564,7 @@ prediction_inputs['medical']
 
     ServicePredictionInputs(service='medical')
       INFLOWS:
-        Admissions from current ED               PMF[2:12]: [0.011, 0.028, 0.058, 0.099, 0.142, 0.168, 0.166, 0.136, 0.093, 0.053] (E=7.4 of 79 patients in ED)
+        Admissions from current ED               PMF[3:13]: [0.023, 0.049, 0.087, 0.129, 0.161, 0.168, 0.146, 0.106, 0.065, 0.033] (E=7.7 of 79 patients in ED)
         ED yet-to-arrive admissions              λ = 1.916
         Non-ED emergency admissions              λ = 0.000
         Elective admissions                      λ = 0.000
@@ -604,9 +604,9 @@ print(current_ed_bundle)
 ```
 
     PredictionBundle(service: medical)
-      Arrivals:    PMF[2:12]: [0.011, 0.028, 0.058, 0.099, 0.142, 0.168, 0.166, 0.136, 0.093, 0.053] (E=7.4)
+      Arrivals:    PMF[3:13]: [0.023, 0.049, 0.087, 0.129, 0.161, 0.168, 0.146, 0.106, 0.065, 0.033] (E=7.7)
       Departures:  PMF[0:1]: [1.000] (E=0.0)
-      Net flow:    PMF[2:12]: [0.011, 0.028, 0.058, 0.099, 0.142, 0.168, 0.166, 0.136, 0.093, 0.053] (E=7.4)
+      Net flow:    PMF[3:13]: [0.023, 0.049, 0.087, 0.129, 0.161, 0.168, 0.146, 0.106, 0.065, 0.033] (E=7.7)
       Flows:       selection cohort=emergency inflows(ed_current=True, ed_yta=False, non_ed_yta=False, elective_yta=False, transfers_in=False) outflows(departures=False)
 
 From the bundle, we can extract a probability distribution for the number of beds needed for patients currently in the ED. We can view the expectation, or view the percentiles of the distribution as shown below.
@@ -620,8 +620,8 @@ print(f"Need at least {current_ed_bundle.arrivals.min_beds_with_probability(0.7)
 
     For patients currently in the ED:
 
-    Most likely number of beds needed for the medical specialty: 7
-    Need at least 4 beds with 90% probability
+    Most likely number of beds needed for the medical specialty: 8
+    Need at least 5 beds with 90% probability
     Need at least 6 beds with 70% probability
 
 To derive the yet-to-arrive predictions, we can set the FlowSelection accordingly.
@@ -721,8 +721,8 @@ create_predictions(
     y2 = y2)
 ```
 
-    {'medical': {'in_ed': [6, 4], 'yet_to_arrive': [1, 0]},
-     'surgical': {'in_ed': [3, 1], 'yet_to_arrive': [0, 0]},
+    {'medical': {'in_ed': [6, 5], 'yet_to_arrive': [1, 0]},
+     'surgical': {'in_ed': [2, 1], 'yet_to_arrive': [0, 0]},
      'haem/onc': {'in_ed': [2, 1], 'yet_to_arrive': [0, 0]},
      'paediatric': {'in_ed': [1, 0], 'yet_to_arrive': [0, 0]}}
 
@@ -855,7 +855,7 @@ create_predictions(
     use_admission_in_window_prob = True)
 ```
 
-    {'medical': {'in_ed': [3, 1], 'yet_to_arrive': [0, 0]},
+    {'medical': {'in_ed': [3, 2], 'yet_to_arrive': [0, 0]},
      'surgical': {'in_ed': [1, 0], 'yet_to_arrive': [0, 0]},
      'haem/onc': {'in_ed': [1, 0], 'yet_to_arrive': [0, 0]},
      'paediatric': {'in_ed': [0, 0], 'yet_to_arrive': [0, 0]}}
