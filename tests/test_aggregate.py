@@ -901,3 +901,85 @@ class TestGetProbDistByService(unittest.TestCase):
         self.assertTrue(
             any(issubclass(x.category, DeprecationWarning) for x in w),
         )
+
+
+class TestGetProbDistByServiceSecondsTrainedClassifier(unittest.TestCase):
+    """ED-current PMFs from a classifier fitted on ``elapsed_los`` in seconds."""
+
+    def test_pmf_mean_matches_classifier_on_seconds(self):
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+
+        from patientflow.model_artifacts import (
+            ServiceModels,
+            TrainedClassifier,
+            TrainingResults,
+        )
+        from patientflow.predictors.value_to_outcome_predictor import (
+            ConstantSpecialtyProbs,
+        )
+        from patientflow.train.classifiers import (
+            FeatureColumnTransformer,
+            create_column_transformer,
+        )
+
+        rng = np.random.default_rng(0)
+        secs = rng.uniform(600, 36000, size=300)
+        X = pd.DataFrame({"elapsed_los": secs})
+        y = (secs + rng.normal(scale=6000, size=300) < 15000).astype(int)
+        pipeline = Pipeline(
+            [
+                ("feature_columns", FeatureColumnTransformer()),
+                ("feature_transformer", create_column_transformer(X)),
+                ("classifier", LogisticRegression()),
+            ]
+        )
+        pipeline.fit(X, y)
+        classifier = TrainedClassifier(
+            training_results=TrainingResults(prediction_time=(10, 0)),
+            pipeline=pipeline,
+        )
+
+        snap_secs = [1200.0, 3600.0, 9000.0, 14000.0, 30000.0]
+        ed_visits = pd.DataFrame(
+            {
+                "snapshot_date": date(2024, 1, 1),
+                "prediction_time": [(10, 0)] * len(snap_secs),
+                "elapsed_los": snap_secs,
+                "is_admitted": [1, 1, 0, 0, 0],
+                "specialty": "medical",
+                "consultation_sequence": [()] * len(snap_secs),
+            }
+        )
+        prediction_window = timedelta(hours=8)
+        models = ServiceModels(
+            prediction_time=(10, 0),
+            prediction_window=prediction_window,
+            ed_classifier=classifier,
+            spec_model=ConstantSpecialtyProbs({"medical": 1.0}),
+        )
+        result = get_prob_dist_by_service(
+            ed_visits,
+            [date(2024, 1, 1)],
+            (10, 0),
+            models,
+            ["medical"],
+            prediction_window,
+            FlowSelection.custom(
+                include_ed_current=True,
+                include_ed_yta=False,
+                include_non_ed_yta=False,
+                include_elective_yta=False,
+                include_transfers_in=False,
+                include_departures=False,
+            ),
+            component="arrivals",
+            observation_mode="admitted_at_some_point",
+            use_admission_in_window_prob=False,
+        )
+        agg = result["medical"][date(2024, 1, 1)]["agg_predicted"]
+        pmf_mean = float((np.asarray(agg.index, dtype=float) * agg["agg_proba"]).sum())
+        expected = pipeline.predict_proba(pd.DataFrame({"elapsed_los": snap_secs}))[
+            :, 1
+        ].sum()
+        self.assertAlmostEqual(pmf_mean, expected, places=6)

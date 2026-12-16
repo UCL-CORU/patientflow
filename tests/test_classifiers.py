@@ -6,6 +6,7 @@ from unittest import mock
 import pandas as pd
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -692,6 +693,54 @@ class TestClassifiers(unittest.TestCase):
         )
         probs = pipe.predict_proba(prepared)
         self.assertEqual(probs.shape[0], 2)
+
+    def test_dataframe_for_classifier_predict_proba_modern_fitted_on_seconds(self):
+        """A pipeline fitted on numeric ``elapsed_los`` gets seconds, not timedeltas."""
+        rng = np.random.default_rng(0)
+        secs = rng.uniform(600, 36000, size=200)
+        X = pd.DataFrame({"elapsed_los": secs, "sex": rng.choice(["M", "F"], 200)})
+        y = (secs + rng.normal(scale=6000, size=200) < 15000).astype(int)
+        pipe = Pipeline(
+            [
+                ("feature_columns", FeatureColumnTransformer()),
+                ("feature_transformer", create_column_transformer(X)),
+                ("classifier", LogisticRegression()),
+            ]
+        )
+        pipe.fit(X, y)
+        self.assertEqual(
+            pipe.named_steps["feature_columns"].column_defaults_["elapsed_los"], 0.0
+        )
+
+        snap_secs = pd.DataFrame({"elapsed_los": [1800.0, 20000.0], "sex": ["F", "M"]})
+        snap_td = snap_secs.assign(
+            elapsed_los=pd.to_timedelta(snap_secs["elapsed_los"], unit="s")
+        )
+        prepared = dataframe_for_classifier_predict_proba(pipe, snap_td)
+
+        np.testing.assert_allclose(prepared["elapsed_los"].values, [1800.0, 20000.0])
+        np.testing.assert_allclose(
+            pipe.predict_proba(prepared), pipe.predict_proba(snap_secs)
+        )
+        # The input frame is not modified.
+        self.assertTrue(pd.api.types.is_timedelta64_dtype(snap_td["elapsed_los"]))
+
+    def test_dataframe_for_classifier_predict_proba_leaves_unfitted_columns(self):
+        """Columns the pipeline was not fitted on are left as they are."""
+        X = pd.DataFrame({"x": [0.0, 1.0, 2.0, 3.0]})
+        pipe = Pipeline(
+            [
+                ("feature_columns", FeatureColumnTransformer()),
+                ("feature_transformer", create_column_transformer(X)),
+                ("classifier", LogisticRegression()),
+            ]
+        )
+        pipe.fit(X, [0, 0, 1, 1])
+        snap = pd.DataFrame(
+            {"x": [1.0], "elapsed_los": pd.to_timedelta([30], unit="m")}
+        )
+        prepared = dataframe_for_classifier_predict_proba(pipe, snap)
+        self.assertTrue(pd.api.types.is_timedelta64_dtype(prepared["elapsed_los"]))
 
 
 def assert_global_state_unchanged(test, fn):

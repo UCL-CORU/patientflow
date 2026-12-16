@@ -25,6 +25,7 @@ create_predictions : function
 import warnings
 from typing import List, Dict, Tuple, Union, Optional, Any
 from datetime import date, timedelta
+import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
@@ -153,10 +154,18 @@ def add_missing_columns(pipeline, df):
 def dataframe_for_classifier_predict_proba(pipeline, df: pd.DataFrame) -> pd.DataFrame:
     """Return a copy of ``df`` for ``pipeline.predict_proba``.
 
-    Pipelines with a ``feature_columns`` step (``FeatureColumnTransformer``) are
-    fitted with ``elapsed_los`` as ``timedelta64`` and convert to seconds inside
-    the column transformer. Legacy pipelines expect numeric seconds for
-    ``elapsed_los`` (training matched that layout).
+    Callers pass ``elapsed_los`` (and any other duration columns) as
+    ``timedelta64``. Each column is converted to numeric seconds unless the
+    pipeline was fitted with that column as a timedelta:
+
+    - Pipelines with a ``feature_columns`` step (``FeatureColumnTransformer``)
+      record what they were fitted on: a timedelta column has a learned
+      default of ``pd.Timedelta(0)`` and is converted to seconds inside the
+      column transformer, so it is passed through unchanged. A column fitted
+      as numeric seconds (learned default ``0.0``) is converted to seconds
+      here.
+    - Legacy pipelines (no ``feature_columns`` step) expect numeric seconds
+      for ``elapsed_los``.
 
     Parameters
     ----------
@@ -170,10 +179,20 @@ def dataframe_for_classifier_predict_proba(pipeline, df: pd.DataFrame) -> pd.Dat
     pandas.DataFrame
         Copy suitable to pass to ``predict_proba``.
     """
-    if "feature_columns" in pipeline.named_steps:
-        return df.copy()
     out = df.copy()
-    out["elapsed_los"] = out["elapsed_los"].dt.total_seconds()
+    if "feature_columns" not in pipeline.named_steps:
+        out["elapsed_los"] = out["elapsed_los"].dt.total_seconds()
+        return out
+    fitted_defaults = getattr(
+        pipeline.named_steps["feature_columns"], "column_defaults_", {}
+    )
+    for col, default in fitted_defaults.items():
+        if (
+            col in out.columns
+            and pd.api.types.is_timedelta64_dtype(out[col])
+            and not isinstance(default, (timedelta, np.timedelta64))
+        ):
+            out[col] = out[col].dt.total_seconds()
     return out
 
 
