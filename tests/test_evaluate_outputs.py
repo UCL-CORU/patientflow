@@ -16,7 +16,12 @@ import pandas as pd
 import pytest
 import yaml
 
+from patientflow.evaluate.calibration import (
+    poisson_pmf_covering,
+    rpit_cvm_calibration_score,
+)
 from patientflow.evaluate.handlers import (
+    _arrival_poisson_prob_dist_dict,
     evaluate_arrival_deltas,
     evaluate_distribution,
 )
@@ -55,7 +60,22 @@ def _dates(n: int) -> list[date]:
     return [date(2024, 1, 1) + timedelta(days=i) for i in range(n)]
 
 
-# --- Arrival counts and totals ----------------------------------------------
+# --- Poisson support ---------------------------------------------------------
+
+
+def test_poisson_pmf_covering_includes_observed_and_tail():
+    pmf = poisson_pmf_covering(2.0, observed=30)
+    assert len(pmf) == 31
+    assert pmf.sum() == pytest.approx(1.0, abs=1e-9)
+
+    pmf_small = poisson_pmf_covering(2.0, observed=0)
+    assert 1 - pmf_small.sum() < 1e-11
+
+    zero = poisson_pmf_covering(0.0, observed=3)
+    assert list(zero) == [1.0, 0.0, 0.0, 0.0]
+
+
+# --- Arrival counts, totals and W² -------------------------------------------
 
 YTA_INTERVAL = timedelta(minutes=15)
 RATE_PER_INTERVAL = 0.5  # 8 intervals in a 2-hour window: 4 expected per date
@@ -144,7 +164,7 @@ def _arrival_inputs(df: pd.DataFrame, dates: list[date], **services):
     )
 
 
-def test_evaluate_arrival_deltas_totals(tmp_path: Path):
+def test_evaluate_arrival_deltas_totals_and_w2(tmp_path: Path):
     dates = _dates(3)
     counts = {dates[0]: 6, dates[1]: 0, dates[2]: 3}
     inputs = _arrival_inputs(_arrivals_in_window(counts), dates)
@@ -156,6 +176,7 @@ def test_evaluate_arrival_deltas_totals(tmp_path: Path):
         arrivals_dir=tmp_path,
         collector=collector,
         charts="none",
+        seed=11,
     )
 
     (row,) = collector.as_list()
@@ -165,6 +186,8 @@ def test_evaluate_arrival_deltas_totals(tmp_path: Path):
     assert row["observed_total"] - row["expected_total"] == pytest.approx(
         2.0 - 4.0 - 1.0
     )
+    assert row["rpit_cvm_n_observations"] == 3
+    assert row["rpit_cvm_seed"] == 11
     assert row["chart_flagged"] is False
 
 
@@ -186,6 +209,34 @@ def test_evaluate_arrival_deltas_inactive_service_has_model_expected(tmp_path: P
     assert surgical["observed_total"] == 0
     assert surgical["expected_total"] == pytest.approx(8.0)
     assert "rpit_cvm_mean_w2" not in surgical
+
+
+def _arrival_w2(observed: np.ndarray, expected: float) -> float:
+    dates = _dates(len(observed))
+    counts = [(float(x), expected) for x in observed]
+    result = rpit_cvm_calibration_score(
+        _arrival_poisson_prob_dist_dict(counts, dates), seed=0
+    )
+    assert result is not None
+    return result.mean_w2
+
+
+def test_arrival_w2_near_one_sixth_when_counts_follow_the_model():
+    rng = np.random.default_rng(1)
+    mean = 4.0
+    assert _arrival_w2(rng.poisson(mean, size=400), mean) < 0.5
+
+
+def test_arrival_w2_detects_overdispersion_and_shift():
+    rng = np.random.default_rng(2)
+    mean = 4.0
+    calibrated = _arrival_w2(rng.poisson(mean, size=400), mean)
+    # Same mean, variance four times the mean.
+    overdispersed = rng.negative_binomial(n=mean / 3, p=1 / 4, size=400)
+    assert overdispersed.mean() == pytest.approx(mean, rel=0.2)
+    assert _arrival_w2(overdispersed, mean) > calibrated + 1.0
+    # Mean shifted up by half.
+    assert _arrival_w2(rng.poisson(mean * 1.5, size=400), mean) > calibrated + 1.0
 
 
 # --- Distribution totals and seed --------------------------------------------

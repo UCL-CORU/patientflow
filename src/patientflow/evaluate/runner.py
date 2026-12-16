@@ -214,7 +214,7 @@ def run_evaluation(
         default (square subgroup panels).
     seed : int, optional
         Seed for the randomised PIT draws behind every rPIT + CvM score
-        (distribution rows and their benchmarks). Two runs
+        (distribution and arrival-delta rows, and their benchmarks). Two runs
         on the same inputs with the same seed give identical W². Recorded in
         the ``rpit_cvm_*_seed`` fields and under ``evaluation.seed`` in the
         manifest. When omitted, draws are not reproducible, as before.
@@ -300,6 +300,7 @@ def run_evaluation(
                     arrivals_dir=arrivals_dir,
                     collector=collector,
                     charts=chart_mode,
+                    seed=seed,
                 )
             case "survival_curve":
                 survival_dir.mkdir(parents=True, exist_ok=True)

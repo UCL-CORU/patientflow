@@ -115,12 +115,14 @@ worst), then high absolute W² among reliable rows.
 ### `arrival_deltas`
 
 Rows carry `observed_total` and `expected_total` (arrivals in the window and
-summed arrival rates over the snapshot dates); use their difference for the
-direction of any bias. There are no calibration scalars for arrivals:
-assessing the spread needs the PNGs (histograms of observed-minus-expected
-arrivals per clock). If the charts are absent (normal under `flagged` mode),
-state that arrivals were not visually reviewed and suggest rerunning with
-`--charts all` if needed.
+summed arrival rates over the snapshot dates) and `rpit_cvm_*` fields: each
+date's count scored against Poisson(summed rates). W² tests the arrival rates
+and the Poisson assumption, not the aspirational curve or bed numbers. There
+is no benchmark, so use the absolute `rpit_cvm_mean_w2 >= 1.0` threshold, and
+`observed_total - expected_total` for the direction of any bias.
+`chart_flagged` is always false. Runs made before these fields existed have
+only identity + `reliable` + `charts_generated`; for those, assessment needs
+the PNGs, which are absent under `flagged` mode.
 
 ### `transition_matrix`
 

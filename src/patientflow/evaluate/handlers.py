@@ -29,6 +29,7 @@ from patientflow.evaluate.calibration import (
     benchmark_cohort_key_for_observation_mode,
     build_benchmark_prob_dist_dict,
     global_p_bar_by_prediction_time,
+    poisson_pmf_covering,
     rpit_cvm_calibration_score,
     rpit_cvm_result_to_scalar_fields,
 )
@@ -1383,6 +1384,42 @@ def evaluate_distribution(
     )
 
 
+def _arrival_poisson_prob_dist_dict(
+    counts: Sequence[Tuple[float, float]],
+    snapshot_dates: Sequence[date],
+) -> Dict[date, Dict[str, Any]]:
+    """Pair each date's observed arrivals with ``Poisson(expected)``.
+
+    Under the arrival model, counts in each rate interval are independent
+    Poisson, so the window total is Poisson with mean equal to the summed
+    rates. The support is extended to cover the observed count.
+
+    Parameters
+    ----------
+    counts : sequence of tuple of float
+        ``(observed, expected)`` per snapshot date, from
+        ``_arrival_counts_for_clock``.
+    snapshot_dates : sequence of datetime.date
+        Dates aligned with ``counts``.
+
+    Returns
+    -------
+    dict
+        ``snapshot_date`` → leaf with ``agg_predicted`` and ``agg_observed``,
+        ready for ``rpit_cvm_calibration_score``.
+    """
+    out: Dict[date, Dict[str, Any]] = {}
+    for snapshot_date, (observed, expected) in zip(snapshot_dates, counts):
+        observed_int = int(round(observed))
+        out[snapshot_date] = {
+            "agg_predicted": {
+                "agg_proba": poisson_pmf_covering(expected, observed_int)
+            },
+            "agg_observed": observed_int,
+        }
+    return out
+
+
 def _arrival_totals(counts: Sequence[Tuple[float, float]]) -> Dict[str, Any]:
     """Return ``observed_total`` and ``expected_total`` over snapshot dates."""
     return {
@@ -1398,6 +1435,7 @@ def evaluate_arrival_deltas(
     arrivals_dir: Path,
     collector: ScalarsCollector,
     charts: ChartMode | str = DEFAULT_CHART_MODE,
+    seed: Optional[int] = None,
 ) -> None:
     """Plot observed-vs-expected arrival deltas per service (clocks as panels).
 
@@ -1415,6 +1453,9 @@ def evaluate_arrival_deltas(
     charts : {``none``, ``flagged``, ``all``}, optional
         Chart emission mode (default ``flagged``). Arrival figures are not
         flagged in v1 — they emit only under ``charts="all"`` (still Gate A/B).
+    seed : int, optional
+        Seed for the randomised PIT draws, recorded in ``rpit_cvm_seed``.
+        When omitted, draws are not reproducible and the field is null.
 
     Notes
     -----
@@ -1430,6 +1471,13 @@ def evaluate_arrival_deltas(
     can count an arrival more than once. Inactive rows have
     ``observed_total = 0`` and, when a predictor is registered for the
     service, the model's ``expected_total``.
+
+    Active rows also have ``rpit_cvm_*`` fields. Each date's observed count is
+    scored against ``Poisson(expected)``, using the same rates as the
+    histogram (weekday rates when the predictor has them). This tests the
+    arrival rates and the Poisson assumption. It does not test the
+    aspirational curve or the predicted number of beds. ``chart_flagged``
+    stays false.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.arrival_by_flow.get(target.flow_name)
@@ -1503,7 +1551,13 @@ def evaluate_arrival_deltas(
         scores_by_pt: Dict[Tuple[int, int], Dict[str, Any]] = {}
         for pt in inputs.prediction_times:
             counts = _counts_for(svc, df, pt)
-            scores_by_pt[pt] = _arrival_totals(counts)
+            fields = _arrival_totals(counts)
+            result = rpit_cvm_calibration_score(
+                _arrival_poisson_prob_dist_dict(counts, snap_dates), seed=seed
+            )
+            if result is not None:
+                fields.update(rpit_cvm_result_to_scalar_fields(result, seed=seed))
+            scores_by_pt[pt] = fields
         # Arrivals: no Gate C flags in v1 → never write under charts="flagged".
         panel_sample_ok = [sample_ok] * len(inputs.prediction_times)
         panel_flagged = [False] * len(inputs.prediction_times)

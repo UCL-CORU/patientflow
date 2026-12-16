@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binom, cramervonmises
+from scipy.stats import binom, cramervonmises, poisson
 
 from patientflow.evaluate.distributions import (
     cdf_from_agg_predicted,
@@ -93,6 +93,36 @@ def binomial_pmf_from_n_p(
     upper = max(upper, n)
     support = np.arange(0, upper + 1, dtype=int)
     return np.asarray(binom.pmf(support, n, p_bar), dtype=float)
+
+
+POISSON_SUPPORT_TAIL = 1e-12
+
+
+def poisson_pmf_covering(mean: float, observed: int) -> np.ndarray:
+    """Return a Poisson PMF on ``0..K`` whose support covers *observed*.
+
+    ``K`` is the larger of *observed* and the ``1 - POISSON_SUPPORT_TAIL``
+    quantile of ``Poisson(mean)``, so the mass beyond ``K`` is negligible and
+    the observed count is never off the end of the support.
+
+    Parameters
+    ----------
+    mean : float
+        Poisson mean. Negative values are treated as zero.
+    observed : int
+        Observed count that the support must include.
+
+    Returns
+    -------
+    numpy.ndarray
+        Probability mass on ``0..K``.
+    """
+    mean = max(0.0, float(mean))
+    upper = int(observed)
+    if mean > 0:
+        upper = max(upper, int(poisson.ppf(1.0 - POISSON_SUPPORT_TAIL, mean)))
+    support = np.arange(0, upper + 1, dtype=int)
+    return np.asarray(poisson.pmf(support, mean), dtype=float)
 
 
 def cohort_size_from_leaf(leaf: Mapping[str, Any]) -> int:
