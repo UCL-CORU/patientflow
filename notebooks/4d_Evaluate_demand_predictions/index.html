@@ -1176,6 +1176,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="6. Review outputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bed-demand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bed demand
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arrival-deltas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arrival deltas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#subgroup-calibration-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Subgroup calibration rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1605,6 +1644,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="6. Review outputs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bed-demand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bed demand
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arrival-deltas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arrival deltas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#subgroup-calibration-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Subgroup calibration rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1685,7 +1763,7 @@
 <li><strong><code>EvaluationInputsBuilder</code></strong> — register classifiers, PMF dicts, observation frames, and benchmarks; <strong><code>build()</code></strong> returns immutable <strong><code>EvaluationInputs</code></strong>.</li>
 <li><strong><code>run_evaluation</code></strong> — dispatches each target to a handler; writes plots and <strong><code>scalars.json</code></strong>.</li>
 </ul>
-<p><strong>This notebook evaluates:</strong> admission classifier diagnostics and probability quality; ED-current bed demand (with binomial and specialty-proportions benchmarks); and yet-to-arrive arrival-rate deltas. Set <strong><code>eval_split</code></strong> to <code>"valid"</code> or <code>"test"</code> on the builder to choose the holdout cohort.</p>
+<p><strong>This notebook evaluates:</strong> admission classifier diagnostics and probability quality; ED-current bed demand (with three benchmarks: a rate for each service from the training data, a hospital-wide binomial rate, and a specialty-proportions router); and yet-to-arrive arrival-rate deltas. Set <strong><code>eval_split</code></strong> to <code>"valid"</code> or <code>"test"</code> on the builder to choose the holdout cohort.</p>
 <h2 id="approach">Approach</h2>
 <ol>
 <li><strong>Load data</strong> — <code>prepare_prediction_inputs</code> and temporal splits (section 1; same pattern as 4c).</li>
@@ -1738,7 +1816,7 @@ end_test_set = params[&quot;end_test_set&quot;]
 # Routine development: &quot;valid&quot;. Final holdout report: &quot;test&quot; (same saved models).
 eval_split = &quot;valid&quot;
 
-_, _, valid_visits_df, test_visits_df = create_temporal_splits(
+train_visits_df, _, valid_visits_df, test_visits_df = create_temporal_splits(
     ed_visits,
     start_training_set,
     start_validation_set,
@@ -1855,6 +1933,7 @@ Skipping synthesise_departure_times (RUN_FABRICATED_TIME_DEMOS=False).
 <p>The evaluate package does not build predictions for you. You assemble PMF dicts first, then register them on the builder with <code>add_distributions_from_service_dict</code>.</p>
 <p><code>get_prob_dist_by_service</code> returns nested dicts: <code>service → model_key → snapshot_date → leaf</code>, where each <strong>leaf</strong> is a small dict holding <code>agg_predicted</code> (the PMF) and <code>agg_observed</code> (the count on that snapshot). Pass the same <code>observation_mode</code> here as on the bed-demand <code>EvaluationTarget</code> in section 4 (<code>admitted_at_some_point</code> in this run).</p>
 <p>We build sequence-predictor PMFs for evaluation and a specialty-proportions baseline (training-set average routing) for benchmark comparison — the same baseline as notebook 3d. When building PMFs we use a narrow <code>FlowSelection</code> (ED-current patients only).</p>
+<p>We also calculate a <strong>rate for each service</strong> from the training split: at each prediction time, the share of all ED snapshots that were admitted to that service. It is a simple average with no model in it, and it is the benchmark the model has to beat (section 4). It comes from training data, not the evaluation split, so it is a fair comparison.</p>
 <pre><code class="language-python">from patientflow.aggregate import get_prob_dist_by_service
 from patientflow.model_artifacts import ServiceModels
 from patientflow.predict.demand import FlowSelection
@@ -1926,9 +2005,93 @@ print(
     f&quot;{len(specialties)} specialties&quot;
 )
 
+# Service-rate benchmark: for each prediction time, the share of all training-set
+# ED snapshots admitted to each service (service -&gt; prediction_time -&gt; rate).
+ed_current_service_rates: dict = {s: {} for s in specialties}
+for prediction_time in prediction_dict:
+    at_time = train_visits_df[
+        train_visits_df[&quot;prediction_time&quot;].apply(tuple) == tuple(prediction_time)
+    ]
+    for s in specialties:
+        admitted_to_s = at_time[&quot;is_admitted&quot;].astype(bool) &amp; (at_time[&quot;specialty&quot;] == s)
+        ed_current_service_rates[s][prediction_time] = float(admitted_to_s.mean())
+
+pd.DataFrame(ed_current_service_rates).round(3)
+
 </code></pre>
 <pre><code>Built ED-current PMFs: 5 prediction times × 4 specialties
 </code></pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th></th>
+      <th>medical</th>
+      <th>surgical</th>
+      <th>haem/onc</th>
+      <th>paediatric</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>6</th>
+      <th>0</th>
+      <td>0.107</td>
+      <td>0.040</td>
+      <td>0.010</td>
+      <td>0.008</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <th>30</th>
+      <td>0.070</td>
+      <td>0.036</td>
+      <td>0.007</td>
+      <td>0.005</td>
+    </tr>
+    <tr>
+      <th>12</th>
+      <th>0</th>
+      <td>0.069</td>
+      <td>0.032</td>
+      <td>0.007</td>
+      <td>0.007</td>
+    </tr>
+    <tr>
+      <th>15</th>
+      <th>30</th>
+      <td>0.086</td>
+      <td>0.034</td>
+      <td>0.013</td>
+      <td>0.009</td>
+    </tr>
+    <tr>
+      <th>22</th>
+      <th>0</th>
+      <td>0.093</td>
+      <td>0.035</td>
+      <td>0.015</td>
+      <td>0.012</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
 <h2 id="4-assemble-evaluation-inputs">4. Assemble evaluation inputs</h2>
 <p>With PMF dicts ready from section 3, the next step is to tell <code>patientflow.evaluate</code> <strong>what to score and which data to use</strong>. Each measurement is one <code>EvaluationTarget</code> row: it names the handler (<code>evaluation_mode</code>), the data block (<code>flow_name</code>), the output family (<code>component</code>), and—for distribution targets—the counting rule (<code>observation_mode</code>).</p>
 <p>Rather than constructing those rows by hand, I call <code>standard_ed_targets()</code> from <code>patientflow.evaluate.inputs</code>. It returns a standard ED admissions target list whose <code>flow_name</code> values match the <code>add_*</code> registrations below. In this notebook I keep four targets and omit yet-to-arrive bed-demand EPUDD (<code>include_ed_yta_distribution=False</code>), which needs ward-admission timestamps that are not included in the public data:</p>
@@ -1993,7 +2156,7 @@ print(
 <tr>
 <td><code>ed_current_beds</code></td>
 <td><code>add_distributions_from_service_dict</code>, <code>add_distribution_observations</code>, benchmark helpers</td>
-<td>PMF dicts from section 3 + <code>ed_visits</code> per service</td>
+<td>PMF dicts and service rates from section 3 + <code>ed_visits</code> per service</td>
 </tr>
 <tr>
 <td><code>ed_yta_arrival_rates</code></td>
@@ -2002,7 +2165,13 @@ print(
 </tr>
 </tbody>
 </table>
-<p>For ED-current bed demand we also register two benchmarks: binomial class-balance (<code>add_distribution_benchmark_cohort</code>) and the specialty-proportions PMF dict from section 3 (<code>add_distribution_benchmark_from_service_dict</code>) — a naive router that gives every patient the same training-set average specialty mix, rather than using consult sequences (the same baseline as notebook <strong>3d</strong>). When enough snapshots have observations, distribution rows include <code>rpit_cvm_w2_reduction</code> against the binomial benchmark (see section 6).</p>
+<p>For ED-current bed demand we also register three benchmarks:</p>
+<ul>
+<li><strong>Service rate</strong> (<code>add_distribution_benchmark_rates</code>) — the training-set rates from section 3. Each service's observed counts are scored against Binomial(<em>n</em>, rate), where <em>n</em> is everyone in ED at that moment. This is the main benchmark: under <code>charts="flagged"</code>, a chart is drawn when the model does worse than it.</li>
+<li><strong>Hospital-wide binomial</strong> (<code>add_distribution_benchmark_cohort</code>) — one admission rate from the evaluation split, applied to every service. It is a weak benchmark, reported for reference only.</li>
+<li><strong>Specialty proportions</strong> (<code>add_distribution_benchmark_from_service_dict</code>) — the PMF dict from section 3, a naive router that gives every patient the same training-set average specialty mix rather than using consult sequences (the same baseline as notebook <strong>3d</strong>). Also reported for reference.</li>
+</ul>
+<p>When enough snapshots have observations, distribution rows include a <code>*_w2_reduction</code> for each benchmark (see section 6).</p>
 <pre><code class="language-python">from pathlib import Path
 
 from patientflow.evaluate.inputs import EvaluationInputsBuilder, standard_ed_targets
@@ -2048,7 +2217,9 @@ builder = (
         flow_name=&quot;ed_current_beds&quot;,
         ed_visits_by_service={s: eval_visits_df for s in specialties},
     )
-    # Benchmarks for ed_current_beds: binomial class-balance + specialty proportions
+    # Benchmarks for ed_current_beds: service rate (from training) drives chart
+    # flagging; hospital-wide binomial and specialty proportions are for reference.
+    .add_distribution_benchmark_rates(&quot;ed_current_beds&quot;, ed_current_service_rates)
     .add_distribution_benchmark_cohort(admissions_ed_visits=eval_visits_df)
     .add_distribution_benchmark_from_service_dict(
         &quot;ed_current_beds&quot;,
@@ -2089,6 +2260,7 @@ for t in evaluation_targets:
 </code></pre>
 <h2 id="5-run-evaluation">5. Run evaluation</h2>
 <p><code>run_evaluation</code> writes <code>evaluation_run.yaml</code>, plot directories, and <code>scalars.json</code> under a timestamped folder.</p>
+<p>The W² scores use random draws (section 6). Passing a <code>seed</code> makes them the same on every run; the seed is recorded in <code>evaluation_run.yaml</code> and in the <code>rpit_cvm_*_seed</code> fields.</p>
 <pre><code class="language-python">from datetime import datetime
 
 from patientflow.evaluate.runner import run_evaluation
@@ -2101,6 +2273,8 @@ out = run_evaluation(
     # Small public-data demo: plot all Gate A/B passers. Large multi-service
     # runs (e.g. UCLH) should use the default charts=&quot;flagged&quot;.
     charts=&quot;all&quot;,
+    # Fixes the random draws behind the W² scores, so reruns give the same values.
+    seed=42,
     training_metadata={
         &quot;start_training_set&quot;: str(start_training_set),
         &quot;start_validation_set&quot;: str(start_validation_set),
@@ -2112,21 +2286,25 @@ out = run_evaluation(
 out
 
 </code></pre>
-<pre><code>{'run_dir': PosixPath('eval-output/notebook4d_20260911_132043'),
- 'scalars_path': PosixPath('eval-output/notebook4d_20260911_132043/scalars.json'),
- 'manifest_path': PosixPath('eval-output/notebook4d_20260911_132043/evaluation_run.yaml'),
+<pre><code>{'run_dir': PosixPath('eval-output/notebook4d_20261216_182232'),
+ 'scalars_path': PosixPath('eval-output/notebook4d_20261216_182232/scalars.json'),
+ 'manifest_path': PosixPath('eval-output/notebook4d_20261216_182232/evaluation_run.yaml'),
  'n_targets': 4}
 </code></pre>
 <h2 id="6-review-outputs">6. Review outputs</h2>
-<p>Scalar rows are stored under the <code>evaluation_rows</code> key (with optional <code>_service_summary</code>). On bed-demand distribution rows, look for:</p>
+<p>Scalar rows are stored under the <code>evaluation_rows</code> key (with optional <code>_service_summary</code>).</p>
+<h3 id="bed-demand">Bed demand</h3>
 <p>For the idea behind randomised PIT histograms, see notebook <strong>3b</strong>; here the same principle is combined with Cramér–von Mises as a scalar calibration score.</p>
 <p>For each snapshot with both an observed bed count and a predicted PMF, the handler draws a randomised PIT value uniformly in ([F(k-1), F(k)]), where (k) is the observed count and (F) is the predicted CDF. It then runs a one-sample Cramér–von Mises test of those draws against Uniform(0,1) and records (W^2). That randomisation step is repeated several times; <code>rpit_cvm_mean_w2</code> is the mean (W^2) across repetitions (per service and prediction time, when at least two snapshots qualify).</p>
+<p>On bed-demand distribution rows, look for:</p>
 <ul>
-<li><code>rpit_cvm_mean_w2</code> — rPIT+CvM (W^2) for the evaluated model. For a well-calibrated model, the transformed values should look like draws from a flat Uniform(0,1) distribution, giving a small (W^2).</li>
-<li><code>rpit_cvm_benchmark_mean_w2</code> and <code>rpit_cvm_w2_reduction</code> — the same statistic and reduction for the <strong>binomial</strong> class-balance benchmark (positive reduction means the model improves on that baseline).</li>
-<li><code>rpit_cvm_specialty_proportions_mean_w2</code> and <code>rpit_cvm_specialty_proportions_w2_reduction</code> — the same for the <strong>specialty-proportions</strong> benchmark from section 4 (training-set average specialty mix, as in notebook <strong>3d</strong>).</li>
+<li><code>observed_total</code> and <code>expected_total</code> — the observed count and the predicted mean, summed over snapshot dates. They show which services are busy and which are quiet. Prediction windows can overlap, so don't add them across prediction times as patient numbers.</li>
+<li><code>rpit_cvm_mean_w2</code> — rPIT+CvM (W^2) for the evaluated model. For a well-calibrated model, the transformed values should look like draws from a flat Uniform(0,1) distribution, giving a small (W^2) (about 0.17 on average).</li>
+<li><code>rpit_cvm_service_rate_mean_w2</code> and <code>rpit_cvm_service_rate_w2_reduction</code> — the same statistic for the <strong>service-rate</strong> benchmark, and benchmark minus model (W^2). A positive reduction means the model beats that service's own simple average; a negative one means it does worse. <code>rpit_cvm_service_rate_p</code> is the rate used.</li>
+<li><code>chart_flagged</code> — true when the model does worse than the service-rate benchmark. Rows with no service rate are flagged when <code>rpit_cvm_mean_w2</code> is at least 1.0 instead. Under the default <code>charts="flagged"</code>, only flagged rows get charts.</li>
+<li><code>rpit_cvm_benchmark_mean_w2</code> / <code>rpit_cvm_w2_reduction</code> (hospital-wide binomial) and <code>rpit_cvm_specialty_proportions_mean_w2</code> / <code>rpit_cvm_specialty_proportions_w2_reduction</code> — the same for the two reference benchmarks. They do not affect <code>chart_flagged</code>.</li>
 </ul>
-<p>Use these scalars to triage where to look (services / prediction times with poor or negative reductions); then open the corresponding EPUDD and arrival-delta plots to diagnose what is wrong.</p>
+<p>Use these scalars to triage where to look (services / prediction times with negative service-rate reductions, then high (W^2)); then open the corresponding EPUDD plots to diagnose what is wrong.</p>
 <pre><code class="language-python">import json
 
 from IPython.display import display
@@ -2142,7 +2320,7 @@ rows = payload.get(&quot;evaluation_rows&quot;) or []
 scalars_df = pd.DataFrame(rows)
 print(f&quot;Scalar rows: {len(scalars_df)}&quot;)
 
-# Bed-demand distribution rows: compare model calibration to the binomial baseline.
+# Bed-demand distribution rows: model W² against the service-rate benchmark.
 bed_demand_rows = scalars_df[
     (scalars_df[&quot;evaluation_mode&quot;] == &quot;distribution&quot;)
     &amp; (scalars_df[&quot;flow&quot;] != &quot;ed_admissions_cls&quot;)
@@ -2150,21 +2328,24 @@ bed_demand_rows = scalars_df[
 base_cols = [
     c
     for c in [
-        &quot;flow&quot;,
         &quot;service&quot;,
         &quot;prediction_time&quot;,
+        &quot;observed_total&quot;,
+        &quot;expected_total&quot;,
         &quot;rpit_cvm_mean_w2&quot;,
-        &quot;rpit_cvm_benchmark_mean_w2&quot;,
+        &quot;rpit_cvm_service_rate_mean_w2&quot;,
+        &quot;rpit_cvm_service_rate_w2_reduction&quot;,
         &quot;rpit_cvm_w2_reduction&quot;,
+        &quot;chart_flagged&quot;,
     ]
     if c in bed_demand_rows.columns
 ]
-display(bed_demand_rows[base_cols].head(20))
+display(bed_demand_rows[base_cols].round(2))
 
 </code></pre>
-<pre><code>Run directory: eval-output/notebook4d_20260911_132043
-Scalars path: eval-output/notebook4d_20260911_132043/scalars.json
-Scalar rows: 46
+<pre><code>Run directory: eval-output/notebook4d_20261216_182232
+Scalars path: eval-output/notebook4d_20261216_182232/scalars.json
+Scalar rows: 61
 </code></pre>
 <div>
 <style scoped>
@@ -2185,202 +2366,589 @@ Scalar rows: 46
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>flow</th>
       <th>service</th>
       <th>prediction_time</th>
+      <th>observed_total</th>
+      <th>expected_total</th>
       <th>rpit_cvm_mean_w2</th>
-      <th>rpit_cvm_benchmark_mean_w2</th>
+      <th>rpit_cvm_service_rate_mean_w2</th>
+      <th>rpit_cvm_service_rate_w2_reduction</th>
       <th>rpit_cvm_w2_reduction</th>
+      <th>chart_flagged</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>6</th>
-      <td>ed_current_beds</td>
-      <td>medical</td>
-      <td>[6, 0]</td>
-      <td>2.342092</td>
-      <td>2.481043</td>
-      <td>0.138952</td>
-    </tr>
-    <tr>
-      <th>7</th>
-      <td>ed_current_beds</td>
-      <td>medical</td>
-      <td>[9, 30]</td>
-      <td>1.857231</td>
-      <td>3.700560</td>
-      <td>1.843330</td>
-    </tr>
-    <tr>
-      <th>8</th>
-      <td>ed_current_beds</td>
-      <td>medical</td>
-      <td>[12, 0]</td>
-      <td>1.843435</td>
-      <td>5.700779</td>
-      <td>3.857344</td>
-    </tr>
-    <tr>
-      <th>9</th>
-      <td>ed_current_beds</td>
-      <td>medical</td>
-      <td>[15, 30]</td>
-      <td>1.996886</td>
-      <td>6.050118</td>
-      <td>4.053232</td>
-    </tr>
-    <tr>
-      <th>10</th>
-      <td>ed_current_beds</td>
-      <td>medical</td>
-      <td>[22, 0]</td>
-      <td>0.630981</td>
-      <td>5.674781</td>
-      <td>5.043800</td>
-    </tr>
-    <tr>
-      <th>11</th>
-      <td>ed_current_beds</td>
-      <td>surgical</td>
-      <td>[6, 0]</td>
-      <td>0.394907</td>
-      <td>8.917416</td>
-      <td>8.522509</td>
-    </tr>
-    <tr>
-      <th>12</th>
-      <td>ed_current_beds</td>
-      <td>surgical</td>
-      <td>[9, 30]</td>
-      <td>0.510989</td>
-      <td>8.002760</td>
-      <td>7.491771</td>
-    </tr>
-    <tr>
-      <th>13</th>
-      <td>ed_current_beds</td>
-      <td>surgical</td>
-      <td>[12, 0]</td>
-      <td>1.052809</td>
-      <td>9.241095</td>
-      <td>8.188286</td>
-    </tr>
-    <tr>
-      <th>14</th>
-      <td>ed_current_beds</td>
-      <td>surgical</td>
-      <td>[15, 30]</td>
-      <td>0.702387</td>
-      <td>9.758565</td>
-      <td>9.056178</td>
-    </tr>
-    <tr>
-      <th>15</th>
-      <td>ed_current_beds</td>
-      <td>surgical</td>
-      <td>[22, 0]</td>
-      <td>0.050011</td>
-      <td>9.710829</td>
-      <td>9.660818</td>
-    </tr>
-    <tr>
-      <th>16</th>
-      <td>ed_current_beds</td>
-      <td>haem/onc</td>
-      <td>[6, 0]</td>
-      <td>0.113967</td>
-      <td>9.432805</td>
-      <td>9.318838</td>
-    </tr>
-    <tr>
-      <th>17</th>
-      <td>ed_current_beds</td>
-      <td>haem/onc</td>
-      <td>[9, 30]</td>
-      <td>0.131195</td>
-      <td>9.591598</td>
-      <td>9.460403</td>
-    </tr>
-    <tr>
-      <th>18</th>
-      <td>ed_current_beds</td>
-      <td>haem/onc</td>
-      <td>[12, 0]</td>
-      <td>0.148262</td>
-      <td>9.832673</td>
-      <td>9.684410</td>
-    </tr>
-    <tr>
-      <th>19</th>
-      <td>ed_current_beds</td>
-      <td>haem/onc</td>
-      <td>[15, 30]</td>
-      <td>0.078512</td>
-      <td>9.986006</td>
-      <td>9.907494</td>
-    </tr>
-    <tr>
-      <th>20</th>
-      <td>ed_current_beds</td>
-      <td>haem/onc</td>
-      <td>[22, 0]</td>
-      <td>0.091284</td>
-      <td>9.730995</td>
-      <td>9.639711</td>
-    </tr>
-    <tr>
       <th>21</th>
-      <td>ed_current_beds</td>
-      <td>paediatric</td>
+      <td>medical</td>
       <td>[6, 0]</td>
-      <td>0.128376</td>
-      <td>9.669608</td>
-      <td>9.541232</td>
+      <td>136.0</td>
+      <td>114.51</td>
+      <td>0.50</td>
+      <td>0.49</td>
+      <td>-0.01</td>
+      <td>2.00</td>
+      <td>True</td>
     </tr>
     <tr>
       <th>22</th>
-      <td>ed_current_beds</td>
-      <td>paediatric</td>
+      <td>medical</td>
       <td>[9, 30]</td>
-      <td>0.121376</td>
-      <td>9.857058</td>
-      <td>9.735682</td>
+      <td>122.0</td>
+      <td>122.04</td>
+      <td>0.05</td>
+      <td>0.33</td>
+      <td>0.28</td>
+      <td>3.64</td>
+      <td>False</td>
     </tr>
     <tr>
       <th>23</th>
-      <td>ed_current_beds</td>
-      <td>paediatric</td>
+      <td>medical</td>
       <td>[12, 0]</td>
-      <td>1.157869</td>
-      <td>9.855796</td>
-      <td>8.697927</td>
+      <td>179.0</td>
+      <td>183.90</td>
+      <td>0.07</td>
+      <td>0.05</td>
+      <td>-0.02</td>
+      <td>5.63</td>
+      <td>True</td>
     </tr>
     <tr>
       <th>24</th>
-      <td>ed_current_beds</td>
-      <td>paediatric</td>
+      <td>medical</td>
       <td>[15, 30]</td>
-      <td>0.719526</td>
-      <td>9.994285</td>
-      <td>9.274759</td>
+      <td>259.0</td>
+      <td>276.97</td>
+      <td>0.09</td>
+      <td>0.28</td>
+      <td>0.19</td>
+      <td>5.96</td>
+      <td>False</td>
     </tr>
     <tr>
       <th>25</th>
-      <td>ed_current_beds</td>
+      <td>medical</td>
+      <td>[22, 0]</td>
+      <td>206.0</td>
+      <td>221.47</td>
+      <td>0.18</td>
+      <td>0.11</td>
+      <td>-0.07</td>
+      <td>5.50</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>26</th>
+      <td>surgical</td>
+      <td>[6, 0]</td>
+      <td>47.0</td>
+      <td>45.67</td>
+      <td>0.06</td>
+      <td>0.13</td>
+      <td>0.07</td>
+      <td>8.86</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>27</th>
+      <td>surgical</td>
+      <td>[9, 30]</td>
+      <td>60.0</td>
+      <td>55.34</td>
+      <td>0.12</td>
+      <td>0.08</td>
+      <td>-0.04</td>
+      <td>7.88</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>28</th>
+      <td>surgical</td>
+      <td>[12, 0]</td>
+      <td>83.0</td>
+      <td>83.10</td>
+      <td>0.05</td>
+      <td>0.06</td>
+      <td>0.01</td>
+      <td>9.19</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>29</th>
+      <td>surgical</td>
+      <td>[15, 30]</td>
+      <td>113.0</td>
+      <td>120.30</td>
+      <td>0.07</td>
+      <td>0.39</td>
+      <td>0.32</td>
+      <td>9.69</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>30</th>
+      <td>surgical</td>
+      <td>[22, 0]</td>
+      <td>80.0</td>
+      <td>109.30</td>
+      <td>0.84</td>
+      <td>0.09</td>
+      <td>-0.76</td>
+      <td>8.86</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>31</th>
+      <td>haem/onc</td>
+      <td>[6, 0]</td>
+      <td>15.0</td>
+      <td>17.46</td>
+      <td>0.12</td>
+      <td>0.17</td>
+      <td>0.05</td>
+      <td>9.32</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>32</th>
+      <td>haem/onc</td>
+      <td>[9, 30]</td>
+      <td>14.0</td>
+      <td>16.94</td>
+      <td>0.21</td>
+      <td>0.14</td>
+      <td>-0.06</td>
+      <td>9.38</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>33</th>
+      <td>haem/onc</td>
+      <td>[12, 0]</td>
+      <td>22.0</td>
+      <td>23.97</td>
+      <td>0.13</td>
+      <td>0.09</td>
+      <td>-0.03</td>
+      <td>9.71</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>34</th>
+      <td>haem/onc</td>
+      <td>[15, 30]</td>
+      <td>26.0</td>
+      <td>33.55</td>
+      <td>0.28</td>
+      <td>0.34</td>
+      <td>0.07</td>
+      <td>9.71</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>35</th>
+      <td>haem/onc</td>
+      <td>[22, 0]</td>
+      <td>38.0</td>
+      <td>44.65</td>
+      <td>0.32</td>
+      <td>0.07</td>
+      <td>-0.25</td>
+      <td>9.41</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>36</th>
+      <td>paediatric</td>
+      <td>[6, 0]</td>
+      <td>7.0</td>
+      <td>7.23</td>
+      <td>0.14</td>
+      <td>0.15</td>
+      <td>0.01</td>
+      <td>9.53</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>37</th>
+      <td>paediatric</td>
+      <td>[9, 30]</td>
+      <td>9.0</td>
+      <td>13.20</td>
+      <td>0.34</td>
+      <td>0.12</td>
+      <td>-0.22</td>
+      <td>9.52</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>38</th>
+      <td>paediatric</td>
+      <td>[12, 0]</td>
+      <td>31.0</td>
+      <td>16.99</td>
+      <td>0.75</td>
+      <td>0.65</td>
+      <td>-0.10</td>
+      <td>9.11</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>39</th>
+      <td>paediatric</td>
+      <td>[15, 30]</td>
+      <td>35.0</td>
+      <td>25.28</td>
+      <td>0.41</td>
+      <td>0.51</td>
+      <td>0.10</td>
+      <td>9.59</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <th>40</th>
       <td>paediatric</td>
       <td>[22, 0]</td>
-      <td>0.249617</td>
-      <td>9.952797</td>
-      <td>9.703180</td>
+      <td>29.0</td>
+      <td>41.50</td>
+      <td>0.64</td>
+      <td>0.08</td>
+      <td>-0.56</td>
+      <td>9.32</td>
+      <td>True</td>
     </tr>
   </tbody>
 </table>
 </div>
 
-<p>Across all services and prediction times, <code>rpit_cvm_w2_reduction</code> is positive and often large, meaning the ED-current bed-demand model is consistently better calibrated than the binomial baseline. The biggest gains are in surgical, haem/onc, and paediatric beds (baseline W² very high, model W² close to zero), while medical beds still show clear improvement but with higher residual W² — a good candidate for closer inspection with EPUDD plots.</p>
+<p>The model's expected totals are close to the observed totals for most services and prediction times, and its (W^2) is low in most rows (below 0.5 in 17 of 20). It beats the hospital-wide benchmark everywhere, by a wide margin. Against each service's own training-set rate the comparison is much closer: the model wins in 9 rows and loses in 11, which are flagged. Most of those losses are by a few hundredths, which is within the run-to-run noise of (W^2). The clear ones are at 22:00, where the model expects more admissions than were observed for surgical (109 expected, 80 observed), paediatric (42 against 29) and haem/onc (45 against 38). Those, and paediatric at 12:00, are the first EPUDD plots to open.</p>
+<h3 id="arrival-deltas">Arrival deltas</h3>
+<p>Arrival rows (<code>evaluation_mode == "arrival_deltas"</code>) have <code>observed_total</code> and <code>expected_total</code> too, and a (W^2) score. For each snapshot date, the observed number of arrivals in the prediction window is scored against a Poisson distribution whose mean is the sum of the predictor's arrival rates for that weekday — the same rates as the arrival-delta plots. This tests the arrival rates and the Poisson assumption. It does not test the aspirational curve or the number of beds. <code>chart_flagged</code> is always false for arrivals; their plots are written only under <code>charts="all"</code>.</p>
+<pre><code class="language-python">arrival_rows = scalars_df[scalars_df[&quot;evaluation_mode&quot;] == &quot;arrival_deltas&quot;]
+arrival_cols = [
+    c
+    for c in [
+        &quot;service&quot;,
+        &quot;prediction_time&quot;,
+        &quot;observed_total&quot;,
+        &quot;expected_total&quot;,
+        &quot;rpit_cvm_mean_w2&quot;,
+        &quot;reliable&quot;,
+    ]
+    if c in arrival_rows.columns
+]
+display(arrival_rows[arrival_cols].round(2))
+
+</code></pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>service</th>
+      <th>prediction_time</th>
+      <th>observed_total</th>
+      <th>expected_total</th>
+      <th>rpit_cvm_mean_w2</th>
+      <th>reliable</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>41</th>
+      <td>medical</td>
+      <td>[6, 0]</td>
+      <td>314.0</td>
+      <td>268.52</td>
+      <td>0.72</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>42</th>
+      <td>medical</td>
+      <td>[9, 30]</td>
+      <td>392.0</td>
+      <td>382.87</td>
+      <td>0.06</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>43</th>
+      <td>medical</td>
+      <td>[12, 0]</td>
+      <td>341.0</td>
+      <td>364.76</td>
+      <td>0.14</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>44</th>
+      <td>medical</td>
+      <td>[15, 30]</td>
+      <td>237.0</td>
+      <td>268.92</td>
+      <td>0.34</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>45</th>
+      <td>medical</td>
+      <td>[22, 0]</td>
+      <td>114.0</td>
+      <td>100.98</td>
+      <td>0.22</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>46</th>
+      <td>surgical</td>
+      <td>[6, 0]</td>
+      <td>139.0</td>
+      <td>127.08</td>
+      <td>0.16</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>47</th>
+      <td>surgical</td>
+      <td>[9, 30]</td>
+      <td>154.0</td>
+      <td>151.67</td>
+      <td>0.11</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>48</th>
+      <td>surgical</td>
+      <td>[12, 0]</td>
+      <td>136.0</td>
+      <td>140.98</td>
+      <td>0.16</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>49</th>
+      <td>surgical</td>
+      <td>[15, 30]</td>
+      <td>105.0</td>
+      <td>109.65</td>
+      <td>0.12</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>50</th>
+      <td>surgical</td>
+      <td>[22, 0]</td>
+      <td>48.0</td>
+      <td>46.69</td>
+      <td>0.11</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>51</th>
+      <td>haem/onc</td>
+      <td>[6, 0]</td>
+      <td>39.0</td>
+      <td>45.23</td>
+      <td>0.10</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>52</th>
+      <td>haem/onc</td>
+      <td>[9, 30]</td>
+      <td>59.0</td>
+      <td>71.80</td>
+      <td>0.23</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>53</th>
+      <td>haem/onc</td>
+      <td>[12, 0]</td>
+      <td>61.0</td>
+      <td>85.12</td>
+      <td>0.60</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>54</th>
+      <td>haem/onc</td>
+      <td>[15, 30]</td>
+      <td>55.0</td>
+      <td>64.24</td>
+      <td>0.17</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>55</th>
+      <td>haem/onc</td>
+      <td>[22, 0]</td>
+      <td>18.0</td>
+      <td>18.58</td>
+      <td>0.07</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>56</th>
+      <td>paediatric</td>
+      <td>[6, 0]</td>
+      <td>71.0</td>
+      <td>46.46</td>
+      <td>0.98</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>57</th>
+      <td>paediatric</td>
+      <td>[9, 30]</td>
+      <td>75.0</td>
+      <td>64.15</td>
+      <td>0.30</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>58</th>
+      <td>paediatric</td>
+      <td>[12, 0]</td>
+      <td>62.0</td>
+      <td>69.05</td>
+      <td>0.10</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>59</th>
+      <td>paediatric</td>
+      <td>[15, 30]</td>
+      <td>47.0</td>
+      <td>54.55</td>
+      <td>0.18</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>60</th>
+      <td>paediatric</td>
+      <td>[22, 0]</td>
+      <td>14.0</td>
+      <td>16.73</td>
+      <td>0.17</td>
+      <td>True</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>(W^2) is low for most services and prediction times, so the arrival rates and the Poisson assumption fit well. The largest values are paediatric at 06:00 (0.98; 71 arrivals observed, 46 expected) and medical at 06:00 (0.72). Haem/onc at 12:00 (0.60) has fewer arrivals than expected (61 observed, 85 expected).</p>
+<h3 id="subgroup-calibration-rows">Subgroup calibration rows</h3>
+<p>For each MADCAP grouping registered on the classifier (age group by default), the probability-quality target writes one row per prediction time and subgroup, with <code>component == "subgroup_calibration"</code>. Each row gives <code>n_samples</code>, the observed <code>n_positive_cases</code>, and <code>expected_positive_cases</code> (the sum of predicted probabilities). They use the same snapshots, calibrated model and subgroup labels as the MADCAP-by-group charts, so the numbers match the charts. <code>reliable</code> is true when there are at least 30 positive cases. Snapshots with an unknown subgroup are left out, as in the charts.</p>
+<p>Below, one prediction time is shown, with observed minus expected admissions for each age group.</p>
+<pre><code class="language-python">subgroup_rows = scalars_df[scalars_df[&quot;component&quot;] == &quot;subgroup_calibration&quot;].copy()
+subgroup_rows[&quot;observed_minus_expected&quot;] = (
+    subgroup_rows[&quot;n_positive_cases&quot;] - subgroup_rows[&quot;expected_positive_cases&quot;]
+)
+first_time = subgroup_rows[&quot;prediction_time&quot;].iloc[0]
+subgroup_cols = [
+    &quot;prediction_time&quot;,
+    &quot;grouping&quot;,
+    &quot;subgroup&quot;,
+    &quot;n_samples&quot;,
+    &quot;n_positive_cases&quot;,
+    &quot;expected_positive_cases&quot;,
+    &quot;observed_minus_expected&quot;,
+    &quot;reliable&quot;,
+]
+display(
+    subgroup_rows[subgroup_rows[&quot;prediction_time&quot;].apply(lambda pt: pt == first_time)][
+        subgroup_cols
+    ].round(1)
+)
+
+</code></pre>
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>prediction_time</th>
+      <th>grouping</th>
+      <th>subgroup</th>
+      <th>n_samples</th>
+      <th>n_positive_cases</th>
+      <th>expected_positive_cases</th>
+      <th>observed_minus_expected</th>
+      <th>reliable</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>6</th>
+      <td>[6, 0]</td>
+      <td>age_group</td>
+      <td>Adults 65 or over</td>
+      <td>219.0</td>
+      <td>85.0</td>
+      <td>63.9</td>
+      <td>21.1</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>[6, 0]</td>
+      <td>age_group</td>
+      <td>Adults &lt; 65</td>
+      <td>786.0</td>
+      <td>116.0</td>
+      <td>111.3</td>
+      <td>4.7</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>[6, 0]</td>
+      <td>age_group</td>
+      <td>Children</td>
+      <td>56.0</td>
+      <td>9.0</td>
+      <td>7.2</td>
+      <td>1.8</td>
+      <td>False</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>At 06:00, adults aged 65 or over have more admissions than the model expects (85 observed, about 64 expected), while adults under 65 and children are close to expected. Children have fewer than 30 admissions, so their row is marked as not reliable. The same counts underlie the MADCAP-by-age chart for this prediction time.</p>
 <h2 id="summary">Summary</h2>
-<p>In this notebook I have shown how to run a systematic evaluation with <code>patientflow.evaluate</code>. I built ED-current PMF dicts with <code>get_prob_dist_by_service</code>, registered them on <code>EvaluationInputsBuilder</code> together with admission classifiers, YTA arrival deltas, and two distribution benchmarks (binomial class-balance and the specialty-proportions baseline from notebook <strong>3d</strong>). I declared the evaluation tasks with <code>standard_ed_targets()</code>, ran <code>run_evaluation</code>, and read <code>evaluation_rows</code> from <code>scalars.json</code> — use those scalars to triage where to look; a next step might be to open the EPUDD plots to diagnose what is wrong.</p>
+<p>In this notebook I have shown how to run a systematic evaluation with <code>patientflow.evaluate</code>. I built ED-current PMF dicts with <code>get_prob_dist_by_service</code>, registered them on <code>EvaluationInputsBuilder</code> together with admission classifiers, YTA arrival deltas, and three distribution benchmarks: a rate for each service calculated from the training data, which decides which charts are flagged, plus the hospital-wide binomial and the specialty-proportions baseline from notebook <strong>3d</strong> for reference. I declared the evaluation tasks with <code>standard_ed_targets()</code>, ran <code>run_evaluation</code> with a seed, and read <code>evaluation_rows</code> from <code>scalars.json</code>: observed and expected totals and (W^2) for bed demand and arrivals, and subgroup calibration rows for the classifier. Use those scalars to triage where to look; a next step might be to open the EPUDD plots to diagnose what is wrong.</p>
 <p>Notebook 3d covered the same ED-current PMFs manually (EPUDD plots and scalar MAE against the specialty-proportions baseline). Notebook 3f covered yet-to-arrive arrival deltas and survival-curve bed demand in more detail. To include those components in this evaluation (YTA bed-demand EPUDD based on survival curve, for example), add the corresponding <code>EvaluationTarget</code> rows (or enable the extra flags on <code>standard_ed_targets()</code>) and wire them with matching <code>add_*</code> calls and distinct flow_name values in section 4.</p>
 
 
