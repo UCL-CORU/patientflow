@@ -82,8 +82,17 @@ distributions and Pearson X² for transition matrices.
 
 ### `classifier_probability_quality`
 
-Chart bookkeeping only (no metrics on the row). If `charts_generated`, review
-the discrimination/MADCAP/calibration PNGs under `classifiers/{flow}/`.
+The flow-level row is chart bookkeeping only (no metrics). If
+`charts_generated`, review the discrimination/MADCAP/calibration PNGs under
+`classifiers/{flow}/`.
+
+Rows with `component: subgroup_calibration` give one row per prediction time,
+MADCAP grouping (`grouping`, the column) and `subgroup`: `n_samples`,
+`n_positive_cases`, `expected_positive_cases` (sum of predicted
+probabilities) and `reliable` (>= 30 positive cases). They match the
+MADCAP-by-group charts. Compare `expected_positive_cases` with
+`n_positive_cases` to report bias by subgroup; snapshots with an unknown
+subgroup are left out, as in the charts.
 
 ### `distribution` (one row per service x prediction time)
 

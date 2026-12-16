@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 
 from patientflow.evaluate.calibration import (
     poisson_pmf_covering,
@@ -23,18 +25,24 @@ from patientflow.evaluate.calibration import (
 from patientflow.evaluate.handlers import (
     _arrival_poisson_prob_dist_dict,
     evaluate_arrival_deltas,
+    evaluate_classifier_probability_quality,
     evaluate_distribution,
 )
 from patientflow.evaluate.inputs import (
     EvaluationInputsBuilder,
     EvaluationTarget,
+    MadcapGrouping,
 )
 from patientflow.evaluate.runner import run_evaluation
 from patientflow.evaluate.scalars import (
+    SUBGROUP_CALIBRATION_COMPONENT,
     ScalarsCollector,
+    scalar_merge_key,
 )
 from patientflow.load import get_model_key
+from patientflow.model_artifacts import TrainedClassifier, TrainingResults
 from patientflow.predict.demand import FlowSelection
+from patientflow.train.classifiers import FeatureColumnTransformer
 from patientflow.viz.observed_against_expected import (
     _arrival_counts_for_clock,
     _final_arrival_deltas_for_clock,
@@ -373,3 +381,117 @@ def test_run_evaluation_passes_seed_and_records_it(tmp_path: Path):
         manifest = yaml.safe_load(out["manifest_path"].read_text())
         assert manifest["evaluation"]["seed"] == 5
     assert w2[0] == w2[1]
+
+
+# --- Subgroup rows -----------------------------------------------------------
+
+
+def _fitted_classifier(prediction_time=PT) -> TrainedClassifier:
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=200)
+    y = (x + rng.normal(scale=0.5, size=200) > 0).astype(int)
+    pipeline = Pipeline(
+        [
+            ("feature_columns", FeatureColumnTransformer()),
+            ("classifier", LogisticRegression()),
+        ]
+    )
+    pipeline.fit(pd.DataFrame({"x": x}), y)
+    return TrainedClassifier(
+        training_results=TrainingResults(
+            prediction_time=prediction_time,
+            training_info={
+                "dataset_info": {
+                    "train_valid_test_positive_cases": {"train": 10, "valid": 5}
+                }
+            },
+        ),
+        pipeline=pipeline,
+        selected_eval_metrics={
+            "auroc": 0.8,
+            "auprc": 0.7,
+            "log_loss": 0.4,
+            "split": "valid",
+        },
+    )
+
+
+def _classifier_visits(n: int = 60, seed: int = 1) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "visit_number": np.arange(n),
+            "snapshot_date": date(2024, 1, 1),
+            "prediction_time": [PT] * n,
+            "x": x,
+            "is_admitted": (x + rng.normal(scale=0.5, size=n) > 0).astype(int),
+            "sex": rng.choice(["F", "M"], size=n),
+            "ethnicity": rng.choice(["A", "B", "unknown"], size=n),
+        }
+    )
+
+
+def _subgroup_rows(visits, groupings, tmp_path: Path) -> list[dict]:
+    target = EvaluationTarget(
+        flow_name="admissions",
+        flow_type="admissions",
+        evaluation_mode="classifier_probability_quality",
+        component="admissions",
+        observation_mode="admitted_at_some_point",
+    )
+    inputs = (
+        _builder()
+        .add_classifier(
+            "admissions",
+            [_fitted_classifier()],
+            visits,
+            "is_admitted",
+            madcap_groupings=groupings,
+        )
+        .with_evaluation_targets([target])
+        .build()
+    )
+    collector = ScalarsCollector()
+    evaluate_classifier_probability_quality(
+        inputs, target, classifiers_dir=tmp_path, collector=collector, charts="none"
+    )
+    return [
+        r
+        for r in collector.as_list()
+        if r["component"] == SUBGROUP_CALIBRATION_COMPONENT
+    ]
+
+
+def test_subgroup_rows_add_up_when_every_subgroup_is_known(tmp_path: Path):
+    visits = _classifier_visits()
+    rows = _subgroup_rows(
+        visits, [MadcapGrouping("sex", "Sex", "madcap_by_sex")], tmp_path
+    )
+
+    assert sorted(r["subgroup"] for r in rows) == ["F", "M"]
+    assert sum(r["n_samples"] for r in rows) == len(visits)
+    assert sum(r["n_positive_cases"] for r in rows) == visits["is_admitted"].sum()
+
+    pipeline = _fitted_classifier().pipeline
+    assert pipeline is not None
+    preds = pipeline.predict_proba(visits[["x"]])[:, 1]
+    assert sum(r["expected_positive_cases"] for r in rows) == pytest.approx(preds.sum())
+    for r in rows:
+        assert r["grouping"] == "sex"
+        assert r["prediction_time"] == list(PT)
+        assert r["reliable"] == (r["n_positive_cases"] >= 30)
+    # Each subgroup row has its own merge key.
+    assert len({scalar_merge_key(r) for r in rows}) == len(rows)
+
+
+def test_subgroup_rows_leave_out_unknown_as_madcap_does(tmp_path: Path):
+    visits = _classifier_visits()
+    rows = _subgroup_rows(
+        visits, [MadcapGrouping("ethnicity", "Ethnicity", "madcap_by_eth")], tmp_path
+    )
+
+    assert sorted(r["subgroup"] for r in rows) == ["A", "B"]
+    assert sum(r["n_samples"] for r in rows) == int(
+        (visits["ethnicity"] != "unknown").sum()
+    )

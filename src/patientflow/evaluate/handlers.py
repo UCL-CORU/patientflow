@@ -63,6 +63,7 @@ from patientflow.evaluate.scalars import (
     RELIABILITY_MIN_OBSERVATIONS_TRANSITION,
     RELIABILITY_MIN_POSITIVE_CASES,
     SERVICE_SENTINEL_ALL,
+    SUBGROUP_CALIBRATION_COMPONENT,
     ScalarsCollector,
     scalar_target_fields,
 )
@@ -84,7 +85,12 @@ from patientflow.viz.observed_against_expected import (
 )
 from patientflow.viz.calibration import plot_calibration
 from patientflow.viz.estimated_probabilities import plot_estimated_probabilities
-from patientflow.viz.madcap import plot_madcap, plot_madcap_by_group
+from patientflow.viz.madcap import (
+    known_madcap_subgroup_mask,
+    madcap_subgroup_labels,
+    plot_madcap,
+    plot_madcap_by_group,
+)
 from patientflow.viz.survival_curve import plot_admission_time_survival_curve
 
 logger = logging.getLogger(__name__)
@@ -317,6 +323,142 @@ def _disambiguate_classifier_plot_filename(
     return f"{fn.stem}_{clock}{fn.suffix}"
 
 
+def _predict_on_clock_snapshots(
+    model: TrainedClassifier,
+    visits: pd.DataFrame,
+    label_col: str,
+) -> Optional[Tuple[pd.DataFrame, pd.Series, np.ndarray]]:
+    """Predict on every evaluation snapshot at the model's prediction time.
+
+    Uses the calibrated pipeline when present and the snapshot selection in
+    ``CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT``, as the classifier plots do.
+
+    Parameters
+    ----------
+    model : TrainedClassifier
+        Model to apply.
+    visits : pandas.DataFrame
+        Registered ``visits_df`` for the flow.
+    label_col : str
+        Binary label column in ``visits``.
+
+    Returns
+    -------
+    tuple or None
+        ``(X, y, y_pred)``: the snapshots as returned by
+        ``prepare_patient_snapshots``, their labels and predicted
+        probabilities. ``None`` when ``visits`` has no snapshots at the
+        model's prediction time.
+
+    Raises
+    ------
+    ValueError
+        If the model has no fitted pipeline.
+    """
+    pipeline = model.calibrated_pipeline or model.pipeline
+    if pipeline is None:
+        raise ValueError(
+            "TrainedClassifier has no pipeline; evaluation scores the model on "
+            "the registered visits_df."
+        )
+    prediction_time = model.training_results.prediction_time
+    if len(visits) == 0 or not (visits["prediction_time"] == prediction_time).any():
+        return None
+    X, y = prepare_patient_snapshots(
+        df=visits,
+        prediction_time=prediction_time,
+        single_snapshot_per_visit=CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT,
+        label_col=label_col,
+    )
+    X_model = X
+    if "feature_columns" not in pipeline.named_steps:
+        X_model = add_missing_columns(pipeline, X)
+    y_pred = np.asarray(pipeline.predict_proba(X_model)[:, 1], dtype=float)
+    return X, y, y_pred
+
+
+def _subgroup_calibration_rows(
+    target: EvaluationTarget,
+    models: Sequence[TrainedClassifier],
+    *,
+    base_name: str,
+    visits: pd.DataFrame,
+    label_col: str,
+    groupings: Sequence[Any],
+) -> List[Dict[str, Any]]:
+    """Return one row per prediction time, MADCAP grouping and subgroup.
+
+    Uses the same snapshots, pipeline and subgroup labels as the
+    MADCAP-by-group plots. Snapshots whose subgroup is unknown or missing are
+    left out, as in the plots.
+
+    Parameters
+    ----------
+    target : EvaluationTarget
+        Classifier probability-quality target.
+    models : sequence of TrainedClassifier
+        One model per prediction time.
+    base_name : str
+        Prefix for ``get_model_key``.
+    visits : pandas.DataFrame
+        Registered ``visits_df`` for the flow.
+    label_col : str
+        Binary label column in ``visits``.
+    groupings : sequence of MadcapGrouping
+        Groupings to report. Groupings whose column is not on ``visits`` are
+        skipped. No rows are written when ``visits`` has no
+        ``prediction_time`` column, and a model with no pipeline is skipped
+        with a warning.
+
+    Returns
+    -------
+    list of dict
+        Scalar rows with ``component`` set to
+        ``SUBGROUP_CALIBRATION_COMPONENT``.
+    """
+    present = [g for g in groupings if g.column in visits.columns]
+    if not present or "prediction_time" not in visits.columns:
+        return []
+    rows: List[Dict[str, Any]] = []
+    for m in models:
+        if (m.calibrated_pipeline or m.pipeline) is None:
+            logger.warning(
+                "Skipping subgroup rows for %s at %s: model has no pipeline",
+                target.flow_name,
+                m.training_results.prediction_time,
+            )
+            continue
+        predicted = _predict_on_clock_snapshots(m, visits, label_col)
+        if predicted is None:
+            continue
+        X, y, y_pred = predicted
+        hour, minute = m.training_results.prediction_time
+        y_arr = np.asarray(y, dtype=float)
+        for grouping in present:
+            labels = madcap_subgroup_labels(X, grouping.column).reset_index(drop=True)
+            known = known_madcap_subgroup_mask(labels)
+            known_labels = labels[known].astype(str).to_numpy()
+            for subgroup in sorted(set(known_labels)):
+                in_group = known_labels == subgroup
+                n_positive = int(y_arr[known][in_group].sum())
+                rows.append(
+                    {
+                        **scalar_target_fields(target),
+                        "service": SERVICE_SENTINEL_ALL,
+                        "component": SUBGROUP_CALIBRATION_COMPONENT,
+                        "prediction_time": [hour, minute],
+                        "model_name": _classifier_model_key(m, base_name),
+                        "grouping": grouping.column,
+                        "subgroup": subgroup,
+                        "n_samples": int(in_group.sum()),
+                        "n_positive_cases": n_positive,
+                        "expected_positive_cases": float(y_pred[known][in_group].sum()),
+                        "reliable": n_positive >= RELIABILITY_MIN_POSITIVE_CASES,
+                    }
+                )
+    return rows
+
+
 def _score_classifier_on_visits(
     model: TrainedClassifier,
     visits: pd.DataFrame,
@@ -348,14 +490,8 @@ def _score_classifier_on_visits(
     ValueError
         If the model has no fitted pipeline.
     """
-    pipeline = model.calibrated_pipeline or model.pipeline
-    if pipeline is None:
-        raise ValueError(
-            "TrainedClassifier has no pipeline; evaluation scores the model on "
-            "the registered visits_df."
-        )
-    prediction_time = model.training_results.prediction_time
-    if len(visits) == 0 or not (visits["prediction_time"] == prediction_time).any():
+    predicted = _predict_on_clock_snapshots(model, visits, label_col)
+    if predicted is None:
         return {
             "auroc": None,
             "auprc": None,
@@ -363,15 +499,7 @@ def _score_classifier_on_visits(
             "n_samples": 0,
             "n_positive_cases": 0,
         }
-    X, y = prepare_patient_snapshots(
-        df=visits,
-        prediction_time=prediction_time,
-        single_snapshot_per_visit=CLASSIFIER_SINGLE_SNAPSHOT_PER_VISIT,
-        label_col=label_col,
-    )
-    if "feature_columns" not in pipeline.named_steps:
-        X = add_missing_columns(pipeline, X)
-    y_pred = pipeline.predict_proba(X)[:, 1]
+    _X, y, y_pred = predicted
     both_classes = y.nunique() == 2
     return {
         "auroc": float(roc_auc_score(y, y_pred)) if both_classes else None,
@@ -957,7 +1085,11 @@ def evaluate_classifier_probability_quality(
         Output directory for this flow (same tree as model diagnostics:
         `classifiers_dir / target.flow_name`).
     collector : ScalarsCollector
-        Receives one flow-level row (``charts_generated`` only; no headline metrics).
+        Receives one flow-level row (``charts_generated`` only; no headline
+        metrics), plus the subgroup rows described in Notes.
+    charts : {``none``, ``flagged``, ``all``}, optional
+        Chart emission mode (default ``flagged``). Subgroup rows are written
+        in every mode.
     madcap_figsize : tuple of float, optional
         Figure size passed to :func:`plot_madcap_by_group`. When omitted,
         that function sizes each subgroup panel as a square.
@@ -972,6 +1104,18 @@ def evaluate_classifier_probability_quality(
     ``visits_df`` are skipped quietly. Skips quietly when no classifier block
     exists. Headline metrics are recorded under ``classifier_model_diagnostics``.
     Charts are skipped when ``charts="none"``.
+
+    For every MADCAP grouping whose column is on ``visits_df``, one row is
+    written per prediction time and subgroup, with
+    ``component="subgroup_calibration"``, ``grouping`` (the column),
+    ``subgroup``, ``n_samples``, ``n_positive_cases``,
+    ``expected_positive_cases`` (sum of predicted probabilities) and
+    ``reliable`` (at least ``RELIABILITY_MIN_POSITIVE_CASES`` positive cases).
+    They use the same snapshots, calibrated pipeline and subgroup labels as
+    the MADCAP-by-group charts, so the numbers match the charts. Snapshots
+    with an unknown or missing subgroup are left out, as in the charts, so
+    subgroup counts add up to the flow total only when every subgroup is
+    known.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.classifier_by_flow.get(target.flow_name)
@@ -990,6 +1134,7 @@ def evaluate_classifier_probability_quality(
 
     eval_split = inputs.eval_split
     wrote_charts = False
+    groupings = resolve_madcap_groupings(block.get("madcap_groupings"))
 
     if chart_mode != "none":
         wrote_charts = True
@@ -1019,7 +1164,6 @@ def evaluate_classifier_probability_quality(
             show=False,
         )
         plt.close("all")
-        groupings = resolve_madcap_groupings(block.get("madcap_groupings"))
         multi_clock = len(models) > 1
         for grouping in groupings:
             if grouping.column not in visits.columns:
@@ -1079,6 +1223,16 @@ def evaluate_classifier_probability_quality(
     if not wrote_charts:
         row["skip_reason"] = SKIP_CHARTS_DISABLED
     collector.add_row(row)
+
+    for subgroup_row in _subgroup_calibration_rows(
+        target,
+        models,
+        base_name=_classifier_base_name(block),
+        visits=visits,
+        label_col=label_col,
+        groupings=groupings,
+    ):
+        collector.add_row(subgroup_row)
 
 
 def _benchmark_p_bar_by_prediction_time(
