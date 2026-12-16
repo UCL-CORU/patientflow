@@ -94,6 +94,8 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
   and values >= 1.0 warrant a look).
 - `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline;
   `rpit_cvm_specialty_proportions_*` - a training-mix baseline (when present).
+- `rpit_cvm_*_seed` - the seed behind the randomised PIT draws; null means W²
+  may differ slightly between runs.
 - **`*_w2_reduction` fields are the key triage signal**: benchmark W² minus
   model W². Positive = model beats that baseline; **negative = model is worse
   than the baseline - always report these**.

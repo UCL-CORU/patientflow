@@ -102,6 +102,7 @@ def write_evaluation_run_manifest(
     inputs: EvaluationInputs,
     training_metadata: Optional[Mapping[str, Any]] = None,
     charts: ChartMode = DEFAULT_CHART_MODE,
+    seed: Optional[int] = None,
 ) -> Path:
     """Write ``evaluation_run.yaml`` describing this evaluation run.
 
@@ -124,6 +125,9 @@ def write_evaluation_run_manifest(
         Caller-supplied YAML-serialisable training context (not auto-discovered).
     charts : ChartMode, optional
         Chart emission mode recorded under ``evaluation.charts``.
+    seed : int, optional
+        Seed for the randomised PIT draws, recorded under ``evaluation.seed``
+        (null when not given).
 
     Returns
     -------
@@ -136,6 +140,7 @@ def write_evaluation_run_manifest(
             "run_name": run_name,
             "eval_split": inputs.eval_split,
             "charts": charts,
+            "seed": seed,
             "flow_selection": asdict(inputs.flow_selection),
             "n_targets": len(inputs.evaluation_targets),
             "evaluation_targets": evaluation_targets_for_manifest(inputs),
@@ -161,6 +166,7 @@ def run_evaluation(
     training_metadata: Optional[Mapping[str, Any]] = None,
     charts: ChartMode | str = DEFAULT_CHART_MODE,
     madcap_figsize: Optional[Tuple[float, float]] = None,
+    seed: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Execute every `EvaluationTarget` in `inputs` and write artefacts.
 
@@ -206,6 +212,12 @@ def run_evaluation(
     madcap_figsize : tuple of float, optional
         Figure size for stratified MADCAP charts. Omitted keeps the viz
         default (square subgroup panels).
+    seed : int, optional
+        Seed for the randomised PIT draws behind every rPIT + CvM score
+        (distribution rows and their benchmarks). Two runs
+        on the same inputs with the same seed give identical W². Recorded in
+        the ``rpit_cvm_*_seed`` fields and under ``evaluation.seed`` in the
+        manifest. When omitted, draws are not reproducible, as before.
 
     Returns
     -------
@@ -231,6 +243,7 @@ def run_evaluation(
         inputs=inputs,
         training_metadata=training_metadata,
         charts=chart_mode,
+        seed=seed,
     )
 
     classifiers_dir = run_dir / "classifiers"
@@ -278,6 +291,7 @@ def run_evaluation(
                     distributions_dir=distributions_dir,
                     collector=collector,
                     charts=chart_mode,
+                    seed=seed,
                 )
             case "arrival_deltas":
                 evaluate_arrival_deltas(

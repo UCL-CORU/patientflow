@@ -1080,6 +1080,7 @@ def evaluate_distribution(
     distributions_dir: Path,
     collector: ScalarsCollector,
     charts: ChartMode | str = DEFAULT_CHART_MODE,
+    seed: Optional[int] = None,
 ) -> None:
     """Plot EPUDD and rPIT+CvM calibration per active service and prediction time.
 
@@ -1096,6 +1097,10 @@ def evaluate_distribution(
         `merge_service_summary_slice` aggregate for the slice.
     charts : {``none``, ``flagged``, ``all``}, optional
         Chart emission mode (default ``flagged``).
+    seed : int, optional
+        Seed for the randomised PIT draws. Every rPIT + CvM score on a row
+        uses it, and it is recorded in the ``rpit_cvm_*_seed`` fields. When
+        omitted, draws are not reproducible and the fields are null.
 
     Notes
     -----
@@ -1212,14 +1217,14 @@ def evaluate_distribution(
                 )
                 continue
 
-            pf_result = rpit_cvm_calibration_score(series_dict)
+            pf_result = rpit_cvm_calibration_score(series_dict, seed=seed)
             row: Dict[str, Any] = {
                 **base_row,
                 "reliable": sample_ok,
                 "_sample_ok": sample_ok,
             }
             if pf_result is not None:
-                row.update(rpit_cvm_result_to_scalar_fields(pf_result, seed=None))
+                row.update(rpit_cvm_result_to_scalar_fields(pf_result, seed=seed))
 
             if p_bar_by_pt is not None:
                 p_bar = p_bar_by_pt.get(pt)
@@ -1227,11 +1232,11 @@ def evaluate_distribution(
                     bench_dict = build_benchmark_prob_dist_dict(
                         series_dict, p_bar=p_bar
                     )
-                    bm_result = rpit_cvm_calibration_score(bench_dict)
+                    bm_result = rpit_cvm_calibration_score(bench_dict, seed=seed)
                     if bm_result is not None and pf_result is not None:
                         row.update(
                             rpit_cvm_result_to_scalar_fields(
-                                bm_result, prefix="rpit_cvm_benchmark", seed=None
+                                bm_result, prefix="rpit_cvm_benchmark", seed=seed
                             )
                         )
                         row.update(
@@ -1252,13 +1257,13 @@ def evaluate_distribution(
                     alt_per_date, model_name, inputs.prediction_times
                 )
                 alt_series_dict = alt_prob_all.get(mk) or {}
-                alt_result = rpit_cvm_calibration_score(alt_series_dict)
+                alt_result = rpit_cvm_calibration_score(alt_series_dict, seed=seed)
                 if alt_result is None or pf_result is None:
                     continue
                 prefix = f"rpit_cvm_{benchmark_kind}"
                 row.update(
                     rpit_cvm_result_to_scalar_fields(
-                        alt_result, prefix=prefix, seed=None
+                        alt_result, prefix=prefix, seed=seed
                     )
                 )
                 row.update(
