@@ -7,14 +7,17 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 import yaml
 
 from patientflow.evaluate.handlers import (
+    evaluate_arrival_deltas,
     evaluate_distribution,
 )
 from patientflow.evaluate.inputs import (
@@ -27,6 +30,10 @@ from patientflow.evaluate.scalars import (
 )
 from patientflow.load import get_model_key
 from patientflow.predict.demand import FlowSelection
+from patientflow.viz.observed_against_expected import (
+    _arrival_counts_for_clock,
+    _final_arrival_deltas_for_clock,
+)
 
 PT = (10, 0)
 WINDOW = timedelta(hours=2)
@@ -48,7 +55,140 @@ def _dates(n: int) -> list[date]:
     return [date(2024, 1, 1) + timedelta(days=i) for i in range(n)]
 
 
-# --- Seed --------------------------------------------------------------------
+# --- Arrival counts and totals ----------------------------------------------
+
+YTA_INTERVAL = timedelta(minutes=15)
+RATE_PER_INTERVAL = 0.5  # 8 intervals in a 2-hour window: 4 expected per date
+
+
+def _constant_rate_model(rate: float = RATE_PER_INTERVAL) -> SimpleNamespace:
+    """Fitted-model stand-in with the same rate in every 15-minute interval."""
+    by_time = {
+        (datetime(2024, 1, 1) + i * YTA_INTERVAL).time(): rate for i in range(96)
+    }
+    return SimpleNamespace(
+        yta_time_interval=YTA_INTERVAL,
+        weights={
+            "medical": {
+                "arrival_rates_dict": by_time,
+                "arrival_rates_by_weekday": {d: by_time for d in range(7)},
+            }
+        },
+    )
+
+
+def _arrivals_in_window(counts_by_date: dict[date, int]) -> pd.DataFrame:
+    """Arrivals inside the 10:00–12:00 window, plus one outside it each day."""
+    rows = []
+    for d, n in counts_by_date.items():
+        for i in range(n):
+            rows.append(datetime.combine(d, time(10, 5)) + timedelta(minutes=10 * i))
+        rows.append(datetime.combine(d, time(15, 0)))  # outside the window
+    return pd.DataFrame({"arrival_datetime": pd.to_datetime(rows)})
+
+
+def test_arrival_counts_match_deltas_and_hand_values():
+    dates = _dates(3)
+    counts = {dates[0]: 6, dates[1]: 0, dates[2]: 3}
+    df = _arrivals_in_window(counts)
+    model = _constant_rate_model()
+
+    pairs = _arrival_counts_for_clock(
+        df,
+        PT,
+        dates,
+        WINDOW,
+        YTA_INTERVAL,
+        arrival_rate_model=model,
+        filter_key="medical",
+    )
+    assert pairs == [(6.0, 4.0), (0.0, 4.0), (3.0, 4.0)]
+
+    deltas = _final_arrival_deltas_for_clock(
+        df,
+        PT,
+        dates,
+        WINDOW,
+        YTA_INTERVAL,
+        arrival_rate_model=model,
+        filter_key="medical",
+    )
+    assert deltas == [2.0, -4.0, -1.0]
+
+
+def _arrival_target() -> EvaluationTarget:
+    return EvaluationTarget(
+        flow_name="ed_yta_arrival_rates",
+        flow_type="admissions",
+        evaluation_mode="arrival_deltas",
+        component="arrivals",
+        observation_mode="arrived_in_window",
+    )
+
+
+def _arrival_inputs(df: pd.DataFrame, dates: list[date], **services):
+    by_service = {"medical": df, **services}
+    model = _constant_rate_model()
+    return (
+        _builder()
+        .with_evaluation_targets([_arrival_target()])
+        .add_arrival_deltas(
+            "ed_yta_arrival_rates",
+            arrivals_by_service=by_service,
+            snapshot_dates=dates,
+            predictors_by_service={svc: model for svc in by_service},
+            filter_keys_by_service={svc: "medical" for svc in by_service},
+            yta_time_interval=YTA_INTERVAL,
+        )
+        .build()
+    )
+
+
+def test_evaluate_arrival_deltas_totals(tmp_path: Path):
+    dates = _dates(3)
+    counts = {dates[0]: 6, dates[1]: 0, dates[2]: 3}
+    inputs = _arrival_inputs(_arrivals_in_window(counts), dates)
+    collector = ScalarsCollector()
+
+    evaluate_arrival_deltas(
+        inputs,
+        _arrival_target(),
+        arrivals_dir=tmp_path,
+        collector=collector,
+        charts="none",
+    )
+
+    (row,) = collector.as_list()
+    assert row["observed_total"] == 9
+    assert row["expected_total"] == pytest.approx(12.0)
+    # The difference of totals is the sum of the plotted deltas.
+    assert row["observed_total"] - row["expected_total"] == pytest.approx(
+        2.0 - 4.0 - 1.0
+    )
+    assert row["chart_flagged"] is False
+
+
+def test_evaluate_arrival_deltas_inactive_service_has_model_expected(tmp_path: Path):
+    dates = _dates(2)
+    inputs = _arrival_inputs(
+        _arrivals_in_window({d: 2 for d in dates}),
+        dates,
+        surgical=pd.DataFrame({"arrival_datetime": pd.to_datetime([])}),
+    )
+    collector = ScalarsCollector()
+
+    evaluate_arrival_deltas(
+        inputs, _arrival_target(), arrivals_dir=tmp_path, collector=collector
+    )
+
+    surgical = next(r for r in collector.as_list() if r["service"] == "surgical")
+    assert surgical["skip_reason"] == "inactive_service"
+    assert surgical["observed_total"] == 0
+    assert surgical["expected_total"] == pytest.approx(8.0)
+    assert "rpit_cvm_mean_w2" not in surgical
+
+
+# --- Distribution totals and seed --------------------------------------------
 
 
 def _ed_current_target() -> EvaluationTarget:
@@ -114,6 +254,26 @@ def _evaluate_ed_current(inputs, tmp_path: Path, seed=None) -> list[dict]:
         seed=seed,
     )
     return collector.as_list()
+
+
+def test_distribution_totals_match_hand_values(tmp_path: Path):
+    dates = _dates(3)
+    ed_visits = _ed_visits(
+        {
+            dates[0]: ["medical", "medical", None],
+            dates[1]: [None, None],  # a day with nothing observed
+            dates[2]: ["medical", None],
+        }
+    )
+    # Mean of [0.7, 0.2, 0.1] is 0.4 per snapshot.
+    inputs = _ed_current_inputs(
+        ed_visits, {"medical": _pmf_leaves(dates, [0.7, 0.2, 0.1])}
+    )
+
+    (row,) = _evaluate_ed_current(inputs, tmp_path)
+
+    assert row["observed_total"] == 3
+    assert row["expected_total"] == pytest.approx(1.2)
 
 
 def test_same_seed_gives_identical_w2_and_is_recorded(tmp_path: Path):

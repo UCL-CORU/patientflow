@@ -94,6 +94,10 @@ The headline metric is the randomised-PIT Cramér-von Mises statistic:
   and values >= 1.0 warrant a look).
 - `rpit_cvm_benchmark_*` - a Binomial(n, p̄) baseline;
   `rpit_cvm_specialty_proportions_*` - a training-mix baseline (when present).
+- `observed_total` / `expected_total` - observed count and predicted mean,
+  summed over snapshot dates. Use them to tell busy services from quiet ones.
+  Windows overlap, so don't add them across prediction times as patient
+  numbers.
 - `rpit_cvm_*_seed` - the seed behind the randomised PIT draws; null means W²
   may differ slightly between runs.
 - **`*_w2_reduction` fields are the key triage signal**: benchmark W² minus
@@ -110,11 +114,13 @@ worst), then high absolute W² among reliable rows.
 
 ### `arrival_deltas`
 
-Rows carry only identity + `reliable` + `charts_generated` - **there are no
-quality scalars for arrivals**. Assessment requires the PNGs (histograms of
-observed-minus-expected arrivals per clock). If the charts are absent (normal
-under `flagged` mode), state that arrivals were not visually reviewed and
-suggest rerunning with `--charts all` if needed.
+Rows carry `observed_total` and `expected_total` (arrivals in the window and
+summed arrival rates over the snapshot dates); use their difference for the
+direction of any bias. There are no calibration scalars for arrivals:
+assessing the spread needs the PNGs (histograms of observed-minus-expected
+arrivals per clock). If the charts are absent (normal under `flagged` mode),
+state that arrivals were not visually reviewed and suggest rerunning with
+`--charts all` if needed.
 
 ### `transition_matrix`
 

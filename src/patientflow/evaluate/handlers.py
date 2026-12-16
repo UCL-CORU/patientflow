@@ -76,7 +76,11 @@ from patientflow.model_artifacts import TrainedClassifier
 from patientflow.prepare import prepare_patient_snapshots
 from patientflow.viz.epudd import plot_epudd
 from patientflow.viz.features import plot_features
-from patientflow.viz.observed_against_expected import plot_arrival_deltas
+from patientflow.viz.observed_against_expected import (
+    _arrival_counts_for_clock,
+    _resolve_arrival_rate_baseline,
+    plot_arrival_deltas,
+)
 from patientflow.viz.calibration import plot_calibration
 from patientflow.viz.estimated_probabilities import plot_estimated_probabilities
 from patientflow.viz.madcap import plot_madcap, plot_madcap_by_group
@@ -714,6 +718,33 @@ def _distribution_expectation(leaf: Mapping[str, Any]) -> float:
     return 0.0
 
 
+def _distribution_totals(
+    series_dict: Mapping[Any, Mapping[str, Any]],
+) -> Dict[str, Any]:
+    """Return observed and expected totals over the snapshot leaves of one clock.
+
+    Parameters
+    ----------
+    series_dict : mapping
+        ``snapshot`` → normalised leaf for one service and prediction time.
+
+    Returns
+    -------
+    dict
+        ``observed_total`` (sum of ``agg_observed``) and ``expected_total``
+        (sum of each leaf's predicted mean).
+    """
+    leaves = [leaf for leaf in series_dict.values() if isinstance(leaf, Mapping)]
+    return {
+        "observed_total": int(
+            sum(int(leaf.get("agg_observed", 0) or 0) for leaf in leaves)
+        ),
+        "expected_total": float(
+            sum(_distribution_expectation(leaf) for leaf in leaves)
+        ),
+    }
+
+
 def _service_is_inactive_distribution(
     per_date: Mapping[Any, Any],
     *,
@@ -1104,6 +1135,12 @@ def evaluate_distribution(
 
     Notes
     -----
+    Every row has ``observed_total`` and ``expected_total``: the sums over
+    the snapshot dates of the observed counts and of the predicted means.
+    Prediction windows can overlap, so adding totals across prediction times
+    can count a patient more than once. Use them for shares, not for patient
+    numbers.
+
     Inactive services skip evaluation (`skip_reason: inactive_service`).
     rPIT scalars require at least ``MIN_DISTRIBUTION_SNAPSHOTS`` leaves.
     Chart panels require Gate A (``CHART_GATE_A_MIN_OBSERVATIONS``, ~30);
@@ -1166,6 +1203,9 @@ def evaluate_distribution(
                 per_date, model_name, inputs.prediction_times
             )
             n_snapshots_inactive = len(flat_leaves)
+            inactive_prob_all = _build_prob_dist_dict_all_for_service(
+                per_date, model_name, inputs.prediction_times
+            )
             for pt in inputs.prediction_times:
                 h, mi = pt
                 collector.add_row(
@@ -1178,6 +1218,9 @@ def evaluate_distribution(
                         "charts_generated": False,
                         "skip_reason": SKIP_INACTIVE_SERVICE,
                         "n_snapshots": n_snapshots_inactive,
+                        **_distribution_totals(
+                            inactive_prob_all.get(get_model_key(model_name, pt)) or {}
+                        ),
                         "reliable": False,
                     }
                 )
@@ -1205,6 +1248,7 @@ def evaluate_distribution(
                 "prediction_time": [h, mi],
                 "model_name": model_name,
                 "n_snapshots": n_snap,
+                **_distribution_totals(series_dict),
             }
             if n_snap < MIN_DISTRIBUTION_SNAPSHOTS:
                 pending_rows.append(
@@ -1339,6 +1383,14 @@ def evaluate_distribution(
     )
 
 
+def _arrival_totals(counts: Sequence[Tuple[float, float]]) -> Dict[str, Any]:
+    """Return ``observed_total`` and ``expected_total`` over snapshot dates."""
+    return {
+        "observed_total": int(round(sum(observed for observed, _ in counts))),
+        "expected_total": float(sum(expected for _, expected in counts)),
+    }
+
+
 def evaluate_arrival_deltas(
     inputs: EvaluationInputs,
     target: EvaluationTarget,
@@ -1370,6 +1422,14 @@ def evaluate_arrival_deltas(
     block. Inactive services (no arrivals on snapshot dates) skip plots. Writes
     one PNG per service that passes Gate A when ``charts="all"``. Uses
     `patientflow.viz.observed_against_expected.plot_arrival_deltas`.
+
+    Each active row has ``observed_total`` and ``expected_total``: arrivals in
+    the window summed over the snapshot dates, and the summed arrival rates
+    over the same dates. Their difference is the sum of the plotted deltas.
+    Prediction windows can overlap, so adding totals across prediction times
+    can count an arrival more than once. Inactive rows have
+    ``observed_total = 0`` and, when a predictor is registered for the
+    service, the model's ``expected_total``.
     """
     chart_mode = normalize_chart_mode(charts)
     block = inputs.arrival_by_flow.get(target.flow_name)
@@ -1388,11 +1448,40 @@ def evaluate_arrival_deltas(
     inactive_names: List[str] = []
     active = 0
 
+    def _counts_for(
+        svc: Any, frame: pd.DataFrame, pt: Tuple[int, int]
+    ) -> List[Tuple[float, float]]:
+        model, filter_key, _ = _resolve_arrival_rate_baseline(
+            predictors.get(svc),
+            None,
+            yta_iv,
+            filter_keys.get(svc),
+            caller_name="evaluate_arrival_deltas",
+        )
+        return _arrival_counts_for_clock(
+            frame,
+            pt,
+            list(snap_dates),
+            prediction_dict[pt],
+            yta_iv,
+            arrival_rate_model=model,
+            filter_key=filter_key,
+            strict_prediction_date=bool(strict_map.get(svc, False)),
+        )
+
     for svc, df in by_svc.items():
         if _service_is_inactive_arrival(df, snap_dates):
             inactive_names.append(str(svc))
+            has_predictor = predictors.get(svc) is not None
             for pt in inputs.prediction_times:
                 h, mi = pt
+                if has_predictor:
+                    empty = pd.DataFrame(
+                        {"arrival_datetime": pd.to_datetime([], utc=True)}
+                    )
+                    totals = _arrival_totals(_counts_for(svc, empty, pt))
+                else:
+                    totals = {"observed_total": 0, "expected_total": None}
                 collector.add_row(
                     {
                         **scalar_target_fields(target),
@@ -1403,6 +1492,7 @@ def evaluate_arrival_deltas(
                         "charts_generated": False,
                         "skip_reason": SKIP_INACTIVE_SERVICE,
                         "n_histogram_days": n_histogram_days,
+                        **totals,
                         "reliable": False,
                         "chart_flagged": False,
                     }
@@ -1410,6 +1500,10 @@ def evaluate_arrival_deltas(
             continue
 
         active += 1
+        scores_by_pt: Dict[Tuple[int, int], Dict[str, Any]] = {}
+        for pt in inputs.prediction_times:
+            counts = _counts_for(svc, df, pt)
+            scores_by_pt[pt] = _arrival_totals(counts)
         # Arrivals: no Gate C flags in v1 → never write under charts="flagged".
         panel_sample_ok = [sample_ok] * len(inputs.prediction_times)
         panel_flagged = [False] * len(inputs.prediction_times)
@@ -1459,6 +1553,7 @@ def evaluate_arrival_deltas(
                     "prediction_time": [h, mi],
                     "model_name": "",
                     "n_histogram_days": n_histogram_days,
+                    **scores_by_pt[pt],
                     "reliable": sample_ok,
                     "chart_flagged": False,
                     **chart_fields,
