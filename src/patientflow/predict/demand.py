@@ -99,7 +99,9 @@ class DemandPredictor:
 
         1. Arrivals: Convolution of all selected inflow distributions
         2. Departures: Convolution of all selected outflow distributions
-        3. Net flow: Difference of expected values (arrivals - departures)
+        3. Net flow: Distribution of arrivals minus departures (treated as
+           independent). The expected difference (arrivals - departures) is
+           also stored on the net-flow prediction.
         """
         flow_selection.validate()
 
